@@ -131,3 +131,320 @@ def test_sqlite_persistence_across_restart(db_path: Path) -> None:
         assert fetched.status_code == 200
         assert fetched.json()["title"] == "Persist across restart"
         assert fetched.json()["assignee_id"] == 2
+
+
+def test_patch_issue_partial_update_and_missing_404(client: TestClient) -> None:
+    """T07 / AC-03-01 / AC-03-03: partial PATCH updates only provided fields; missing is 404."""
+    created = client.post(
+        "/issues",
+        json={
+            "title": "Old title",
+            "description": "Details",
+            "priority": "medium",
+            "assignee_id": 1,
+        },
+    ).json()
+    issue_id = created["id"]
+
+    prio_resp = client.patch(f"/issues/{issue_id}", json={"priority": "high"})
+    assert prio_resp.status_code == 200
+    prio_data = prio_resp.json()
+    assert prio_data["priority"] == "high"
+    assert prio_data["title"] == "Old title"
+    assert prio_data["description"] == "Details"
+    assert prio_data["assignee_id"] == 1
+    assert prio_data["status"] == "OPEN"
+    assert prio_data["created_at"] == created["created_at"]
+
+    title_resp = client.patch(f"/issues/{issue_id}", json={"title": "  New title  "})
+    assert title_resp.status_code == 200
+    assert title_resp.json()["title"] == "New title"
+    assert title_resp.json()["priority"] == "high"
+
+    spaces_resp = client.patch(
+        f"/issues/{issue_id}",
+        json={"description": "  keep spaces  "},
+    )
+    assert spaces_resp.status_code == 200
+    assert spaces_resp.json()["description"] == "  keep spaces  "
+
+    clear_desc_resp = client.patch(f"/issues/{issue_id}", json={"description": ""})
+    assert clear_desc_resp.status_code == 200
+    assert clear_desc_resp.json()["description"] == ""
+
+    in_progress = client.patch(
+        f"/issues/{issue_id}/status",
+        json={"status": "IN_PROGRESS"},
+    )
+    assert in_progress.status_code == 200
+    edit_in_progress = client.patch(
+        f"/issues/{issue_id}",
+        json={"priority": "low", "description": "d" * 2000},
+    )
+    assert edit_in_progress.status_code == 200
+    assert edit_in_progress.json()["priority"] == "low"
+    assert len(edit_in_progress.json()["description"]) == 2000
+
+    missing = client.patch("/issues/9999", json={"title": "Missing issue"})
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "Issue not found"}
+
+    bad_id = client.patch("/issues/0", json={"title": "Invalid path id"})
+    assert bad_id.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"title": None},
+        {"description": None},
+        {"priority": None},
+        {"title": "  ab  "},
+        {"title": "   "},
+        {"title": "a" * 121},
+        {"title": 123},
+        {"description": "d" * 2001},
+        {"description": 123},
+        {"priority": "HIGH"},
+        {"priority": "low", "title": "ab"},
+        {"priority": "low", "description": None},
+        {"priority": "low", "status": "CLOSED"},
+        {"priority": "low", "assignee_id": 99},
+        {"id": 10},
+        {"created_at": "2026-12-25T00:00:00Z"},
+        {"unknown": "field"},
+    ],
+)
+def test_patch_issue_validation_errors_are_atomic(
+    client: TestClient, payload: dict[str, object]
+) -> None:
+    """T07 / AC-03-02: invalid, empty, extra, or mixed PATCH returns 422 without modifying data."""
+    created = client.post(
+        "/issues",
+        json={
+            "title": "Original title",
+            "description": "Original description",
+            "priority": "medium",
+            "assignee_id": 1,
+        },
+    ).json()
+    issue_id = created["id"]
+
+    resp = client.patch(f"/issues/{issue_id}", json=payload)
+    assert resp.status_code == 422
+    assert client.get(f"/issues/{issue_id}").json() == created
+
+
+def test_patch_issue_assign_and_unassign_user(client: TestClient) -> None:
+    """T08 / AC-05-01: PATCH assigns user 1/2 and unassigns with null without touching other fields."""
+    created = client.post(
+        "/issues",
+        json={"title": "Assignable issue", "description": "Keep me", "priority": "high"},
+    ).json()
+    issue_id = created["id"]
+    assert created["assignee_id"] is None
+
+    assign_2 = client.patch(f"/issues/{issue_id}", json={"assignee_id": 2})
+    assert assign_2.status_code == 200
+    assert assign_2.json()["assignee_id"] == 2
+    assert assign_2.json()["title"] == "Assignable issue"
+    assert assign_2.json()["description"] == "Keep me"
+    assert assign_2.json()["priority"] == "high"
+
+    unassign = client.patch(f"/issues/{issue_id}", json={"assignee_id": None})
+    assert unassign.status_code == 200
+    assert unassign.json()["assignee_id"] is None
+    assert unassign.json()["title"] == "Assignable issue"
+    assert unassign.json()["description"] == "Keep me"
+    assert unassign.json()["priority"] == "high"
+
+
+@pytest.mark.parametrize("bad_assignee", [0, -1, "1", True, False, 3, 99])
+def test_patch_issue_rejects_invalid_or_unknown_assignee(
+    client: TestClient, bad_assignee: object
+) -> None:
+    """T08 / AC-05-02: bad type/range or unknown positive assignee_id rejected with 422."""
+    created = client.post(
+        "/issues",
+        json={"title": "Keep assignee", "assignee_id": 1},
+    ).json()
+    issue_id = created["id"]
+
+    resp = client.patch(f"/issues/{issue_id}", json={"assignee_id": bad_assignee})
+    assert resp.status_code == 422
+    assert client.get(f"/issues/{issue_id}").json() == created
+
+
+def test_patch_issue_assignee_check_order_on_missing_issue(client: TestClient) -> None:
+    """T08 / AC-05-02: schema failure (step 1) gives 422, unknown user on missing issue (step 2) gives 404."""
+    assert client.patch("/issues/9999", json={"assignee_id": 0}).status_code == 422
+    assert client.patch("/issues/9999", json={"assignee_id": 3}).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("start_status", "target_status", "expected_code"),
+    [
+        ("OPEN", "OPEN", 200),
+        ("OPEN", "IN_PROGRESS", 200),
+        ("OPEN", "CLOSED", 200),
+        ("IN_PROGRESS", "OPEN", 409),
+        ("IN_PROGRESS", "IN_PROGRESS", 200),
+        ("IN_PROGRESS", "CLOSED", 200),
+        ("CLOSED", "OPEN", 409),
+        ("CLOSED", "IN_PROGRESS", 409),
+        ("CLOSED", "CLOSED", 200),
+    ],
+)
+def test_status_transition_matrix_3x3(
+    client: TestClient,
+    start_status: str,
+    target_status: str,
+    expected_code: int,
+) -> None:
+    """T09 / AC-04-01 / AC-04-02: complete 3x3 status transition matrix."""
+    issue = client.post("/issues", json={"title": "Lifecycle issue"}).json()
+    issue_id = issue["id"]
+
+    if start_status != "OPEN":
+        setup_resp = client.patch(
+            f"/issues/{issue_id}/status",
+            json={"status": start_status},
+        )
+        assert setup_resp.status_code == 200
+        before = setup_resp.json()
+    else:
+        before = issue
+
+    resp = client.patch(f"/issues/{issue_id}/status", json={"status": target_status})
+    assert resp.status_code == expected_code
+
+    after = client.get(f"/issues/{issue_id}").json()
+    if expected_code == 200:
+        assert resp.json()["status"] == target_status
+        assert after["status"] == target_status
+        if start_status == target_status:
+            assert after == before
+    else:
+        assert "detail" in resp.json()
+        assert after == before
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"status": "closed"},
+        {"status": "REOPENED"},
+        {"status": None},
+        {},
+        {"status": "CLOSED", "priority": "high"},
+    ],
+)
+def test_status_update_invalid_payload_and_missing_issue(
+    client: TestClient, payload: dict[str, object]
+) -> None:
+    """T09 / AC-04-03: invalid status/extra fields return 422; valid status on missing issue returns 404."""
+    issue = client.post("/issues", json={"title": "Status validation"}).json()
+    issue_id = issue["id"]
+
+    resp = client.patch(f"/issues/{issue_id}/status", json=payload)
+    assert resp.status_code == 422
+    assert client.get(f"/issues/{issue_id}").json() == issue
+
+    missing = client.patch("/issues/9999/status", json={"status": "CLOSED"})
+    assert missing.status_code == 404
+    assert missing.json() == {"detail": "Issue not found"}
+
+    assert client.patch("/issues/9999/status", json={"status": "closed"}).status_code == 422
+    assert client.patch("/issues/0/status", json={"status": "CLOSED"}).status_code == 422
+
+
+def test_closed_issue_edit_restrictions_and_check_order(client: TestClient) -> None:
+    """T10 / AC-03-03 / AC-05-02: CLOSED issue returns 409 for valid PATCH and 422 for schema errors."""
+    issue = client.post(
+        "/issues",
+        json={
+            "title": "Closed issue",
+            "description": "Frozen",
+            "priority": "medium",
+            "assignee_id": 1,
+        },
+    ).json()
+    issue_id = issue["id"]
+    closed = client.patch(f"/issues/{issue_id}/status", json={"status": "CLOSED"})
+    assert closed.status_code == 200
+    snapshot = closed.json()
+
+    for valid_schema_payload in [
+        {"title": "Updated title"},
+        {"description": "Updated description"},
+        {"priority": "high"},
+        {"assignee_id": 2},
+        {"assignee_id": None},
+        {"assignee_id": 3},
+    ]:
+        resp = client.patch(f"/issues/{issue_id}", json=valid_schema_payload)
+        assert resp.status_code == 409
+        assert resp.json() == {"detail": "Closed issue cannot be edited"}
+        assert client.get(f"/issues/{issue_id}").json() == snapshot
+
+    for invalid_schema_payload in [
+        {},
+        {"title": "ab"},
+        {"description": None},
+        {"assignee_id": 0},
+        {"status": "OPEN"},
+    ]:
+        resp = client.patch(f"/issues/{issue_id}", json=invalid_schema_payload)
+        assert resp.status_code == 422
+        assert client.get(f"/issues/{issue_id}").json() == snapshot
+
+
+def test_rejected_requests_preserve_data_integrity(client: TestClient) -> None:
+    """T14 / AC-07-02: series of 422/409/404 requests leaves issue, list, and comments intact."""
+    created = client.post(
+        "/issues",
+        json={
+            "title": "Integrity target",
+            "description": "Stable description",
+            "priority": "medium",
+            "assignee_id": 1,
+        },
+    ).json()
+    issue_id = created["id"]
+    assert (
+        client.patch(f"/issues/{issue_id}/status", json={"status": "IN_PROGRESS"}).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/issues/{issue_id}/comments",
+            json={"author_id": 1, "body": "Initial note"},
+        ).status_code
+        == 201
+    )
+
+    issue_before = client.get(f"/issues/{issue_id}").json()
+    list_before = client.get("/issues").json()
+    comments_before = client.get(f"/issues/{issue_id}/comments").json()
+
+    assert (
+        client.patch(f"/issues/{issue_id}", json={"priority": "high", "title": "ab"}).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            f"/issues/{issue_id}",
+            json={"priority": "high", "assignee_id": 99},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(f"/issues/{issue_id}/status", json={"status": "OPEN"}).status_code == 409
+    )
+    assert client.patch("/issues/9999", json={"priority": "low"}).status_code == 404
+    assert client.patch("/issues/9999/status", json={"status": "CLOSED"}).status_code == 404
+
+    assert client.get(f"/issues/{issue_id}").json() == issue_before
+    assert client.get("/issues").json() == list_before
+    assert client.get(f"/issues/{issue_id}/comments").json() == comments_before

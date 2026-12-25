@@ -12,9 +12,12 @@ from app.schemas import (
     HealthOut,
     IssueCreate,
     IssueOut,
+    IssuePatch,
+    IssueStatusUpdate,
     UserOut,
 )
 from app.service import (
+    ConflictError,
     IssueNotFoundError,
     ValidationBusinessError,
     add_comment,
@@ -22,6 +25,8 @@ from app.service import (
     get_issue,
     list_comments,
     list_issues,
+    patch_issue,
+    update_issue_status,
 )
 
 
@@ -59,6 +64,47 @@ def build_router(db_path: Path) -> APIRouter:
         except IssueNotFoundError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @router.patch("/issues/{issue_id}", response_model=IssueOut)
+    def patch_issue_endpoint(
+        payload: IssuePatch,
+        issue_id: int = FastAPIPath(..., ge=1),
+    ) -> IssueOut:
+        try:
+            return patch_issue(db_path, issue_id, payload)
+        except IssueNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ConflictError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=str(exc),
+            ) from exc
+        except ValidationBusinessError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+
+    @router.patch("/issues/{issue_id}/status", response_model=IssueOut)
+    def update_issue_status_endpoint(
+        payload: IssueStatusUpdate,
+        issue_id: int = FastAPIPath(..., ge=1),
+    ) -> IssueOut:
+        try:
+            return update_issue_status(db_path, issue_id, payload)
+        except IssueNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ConflictError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
                 detail=str(exc),
             ) from exc
 

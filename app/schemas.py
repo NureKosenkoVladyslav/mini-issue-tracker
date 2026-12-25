@@ -2,7 +2,15 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+    field_validator,
+    model_validator,
+)
 
 IssueStatus = Literal["OPEN", "IN_PROGRESS", "CLOSED"]
 Priority = Literal["low", "medium", "high"]
@@ -39,6 +47,53 @@ class IssueCreate(BaseModel):
         if len(value) > 2000:
             raise ValueError("description must be at most 2000 characters")
         return value
+
+
+class IssuePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: StrictStr | None = None
+    description: StrictStr | None = None
+    priority: Priority | None = None
+    assignee_id: StrictInt | None = Field(default=None, ge=1)
+
+    @field_validator("title")
+    @classmethod
+    def validate_and_trim_title(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("title must not be null")
+        trimmed = value.strip()
+        if not (3 <= len(trimmed) <= 120):
+            raise ValueError("title must be between 3 and 120 characters after trimming")
+        return trimmed
+
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("description must not be null")
+        if len(value) > 2000:
+            raise ValueError("description must be at most 2000 characters")
+        return value
+
+    @field_validator("priority")
+    @classmethod
+    def validate_priority(cls, value: Priority | None) -> Priority:
+        if value is None:
+            raise ValueError("priority must not be null")
+        return value
+
+    @model_validator(mode="after")
+    def validate_non_empty_patch(self) -> IssuePatch:
+        if not self.model_fields_set:
+            raise ValueError("at least one field must be provided")
+        return self
+
+
+class IssueStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: IssueStatus
 
 
 class IssueOut(BaseModel):

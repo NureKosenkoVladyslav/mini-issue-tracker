@@ -130,6 +130,67 @@ def fetch_issue_by_id(db_path: Path | str, issue_id: int) -> dict[str, Any] | No
     return dict(row) if row is not None else None
 
 
+def update_issue(
+    db_path: Path | str,
+    *,
+    issue_id: int,
+    title: str,
+    description: str,
+    priority: str,
+    assignee_id: int | None,
+) -> dict[str, Any] | None:
+    with get_connection(db_path) as conn:
+        cursor = conn.execute(
+            """
+            UPDATE issues
+            SET title = ?, description = ?, priority = ?, assignee_id = ?
+            WHERE id = ?;
+            """,
+            (title, description, priority, assignee_id, issue_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+        row = conn.execute(
+            """
+            SELECT id, title, description, status, priority, assignee_id, created_at
+            FROM issues
+            WHERE id = ?;
+            """,
+            (issue_id,),
+        ).fetchone()
+        conn.commit()
+    return dict(row) if row is not None else None
+
+
+def update_issue_status(
+    db_path: Path | str,
+    *,
+    issue_id: int,
+    status: str,
+) -> dict[str, Any] | None:
+    with get_connection(db_path) as conn:
+        cursor = conn.execute(
+            """
+            UPDATE issues
+            SET status = ?
+            WHERE id = ?;
+            """,
+            (status, issue_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+        row = conn.execute(
+            """
+            SELECT id, title, description, status, priority, assignee_id, created_at
+            FROM issues
+            WHERE id = ?;
+            """,
+            (issue_id,),
+        ).fetchone()
+        conn.commit()
+    return dict(row) if row is not None else None
+
+
 def insert_comment(
     db_path: Path | str,
     *,

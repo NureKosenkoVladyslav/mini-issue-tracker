@@ -9,9 +9,25 @@ from app.database import (
     fetch_issues,
     insert_comment,
     insert_issue,
+    update_issue,
     user_exists,
 )
-from app.schemas import CommentCreate, CommentOut, IssueCreate, IssueOut
+from app.database import update_issue_status as db_update_issue_status
+from app.schemas import (
+    CommentCreate,
+    CommentOut,
+    IssueCreate,
+    IssueOut,
+    IssuePatch,
+    IssueStatus,
+    IssueStatusUpdate,
+)
+
+ALLOWED_STATUS_TRANSITIONS: dict[IssueStatus, frozenset[IssueStatus]] = {
+    "OPEN": frozenset({"OPEN", "IN_PROGRESS", "CLOSED"}),
+    "IN_PROGRESS": frozenset({"IN_PROGRESS", "CLOSED"}),
+    "CLOSED": frozenset({"CLOSED"}),
+}
 
 
 class IssueNotFoundError(Exception):
@@ -56,6 +72,70 @@ def get_issue(db_path: Path | str, issue_id: int) -> IssueOut:
     if row is None:
         raise IssueNotFoundError("Issue not found")
     return IssueOut(**row)
+
+
+def patch_issue(db_path: Path | str, issue_id: int, payload: IssuePatch) -> IssueOut:
+    current = fetch_issue_by_id(db_path, issue_id)
+    if current is None:
+        raise IssueNotFoundError("Issue not found")
+
+    if current["status"] == "CLOSED":
+        raise ConflictError("Closed issue cannot be edited")
+
+    fields = payload.model_fields_set
+    if "assignee_id" in fields and payload.assignee_id is not None:
+        if not user_exists(db_path, payload.assignee_id):
+            raise ValidationBusinessError(f"Unknown user id: {payload.assignee_id}")
+
+    title = payload.title if "title" in fields else current["title"]
+    description = payload.description if "description" in fields else current["description"]
+    priority = payload.priority if "priority" in fields else current["priority"]
+    assignee_id = payload.assignee_id if "assignee_id" in fields else current["assignee_id"]
+
+    assert title is not None
+    assert description is not None
+    assert priority is not None
+
+    updated = update_issue(
+        db_path,
+        issue_id=issue_id,
+        title=title,
+        description=description,
+        priority=priority,
+        assignee_id=assignee_id,
+    )
+    if updated is None:
+        raise IssueNotFoundError("Issue not found")
+    return IssueOut(**updated)
+
+
+def update_issue_status(
+    db_path: Path | str,
+    issue_id: int,
+    payload: IssueStatusUpdate,
+) -> IssueOut:
+    current = fetch_issue_by_id(db_path, issue_id)
+    if current is None:
+        raise IssueNotFoundError("Issue not found")
+
+    current_status: IssueStatus = current["status"]
+    target_status: IssueStatus = payload.status
+    if target_status not in ALLOWED_STATUS_TRANSITIONS[current_status]:
+        raise ConflictError(
+            f"Transition from {current_status} to {target_status} is not allowed"
+        )
+
+    if target_status == current_status:
+        return IssueOut(**current)
+
+    updated = db_update_issue_status(
+        db_path,
+        issue_id=issue_id,
+        status=target_status,
+    )
+    if updated is None:
+        raise IssueNotFoundError("Issue not found")
+    return IssueOut(**updated)
 
 
 def add_comment(db_path: Path | str, issue_id: int, payload: CommentCreate) -> CommentOut:
