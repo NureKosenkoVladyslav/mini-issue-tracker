@@ -101,3 +101,31 @@
 | Прийнято / відхилено | Перший сирий патч збережено без правок як `lab02-ai-draft` (`cbd4c30`, рівно 5 дозволених файлів зрізу B, 44 нові тести). Після 6-пунктового аудиту та `bandit -q -r app`: прийнято всю бізнес-логіку та статичний параметризований SQL; змінено в окремому коміті `91401b8` — прибрано 3 `assert ... is not None` у `app/service.py` (та 2 в `app/database.py`), що давали `bandit B101`, і вирівняно docstrings `T07–T10, T14` |
 | Перевірка | `pytest` (80 passed на активних зрізах), `ruff` (All checks passed!), `bandit -q -r app` (0 issues); оновлено Skill `v0 → v1` (крок 6 — перевірка на `assert`/динамічний SQL; крок 7 — спочатку тести поточного зрізу, потім повний прогін без редагування заготовок інших зрізів) |
 | Артефакт | Тег `lab02-ai-draft` (`cbd4c30`), фікс `91401b8`, оновлення Skill `v1` |
+
+## AI-08. Мікроексперимент (гілка «з AI»: `matches_priority`) та інтеграція зрізу D (ЛР2, Крок 6)
+
+| Поле | Значення |
+|---|---|
+| Лабораторна, дата | ЛР2, 2026-12-25 13:17 +0100 |
+| Учасник | Косенко В. В. |
+| Інструмент, режим, модель | Antigravity (агентний режим + Skill `tracker-slice` v1), модель Gemini |
+| Мета | Реалізувати чисту функцію `matches_priority(issue, value)` у гілці «з AI» мікроексперименту (після ручної реалізації `matches_status` без AI) та інтегрувати обидва предикати в `GET /issues` (`status`, `priority`, логічне `AND`) |
+| Передані матеріали | `app/filters.py` (із готовою ручною `matches_status`), `tests/test_filters.py`, `docs/api-contract.md` §3.4, `docs/requirements.md` `US-02` |
+| Ключовий запит | Реалізувати `matches_priority` в `app/filters.py`, перевірити `pytest -q tests/test_filters.py`, далі інтегрувати `status`/`priority` `AND`-фільтри у `GET /issues` із тестами `T04–T06` |
+| Прийнято / відхилено | Прийнято реалізацію `matches_priority` (`5/5` з першого запуску за `0:16`, `0` правок) та інтеграцію зрізу D (`app/service.py`, `app/routes.py`, `tests/test_issues.py`, очищення `tests/test_comments.py` на реальний `PATCH /status`) |
+| Перевірка | `pytest -q` (`99 passed`), `ruff check app tests --select E4,E7,E9,F,I` (`All checks passed!`), `bandit -q -r app` (`0 issues`), наскрізний прогін живого `uvicorn` із перевіркою `/docs` та перезапуском сервера |
+| Артефакт | `app/filters.py` (`c462b57`), зріз D (`091f18d`), `docs/experiment-lr2.csv` |
+
+## AI-09. Незалежна самоперевірка реалізації ЛР2 проти специфікації ЛР1 (ЛР2, фінальне рев'ю)
+
+| Поле | Значення |
+|---|---|
+| Лабораторна, дата | ЛР2, 2026-12-25 13:20 +0100 |
+| Учасник | Косенко В. В. |
+| Інструмент, режим, модель | Antigravity (нова ізольована read-only сесія субагента без історії розробки), модель Gemini |
+| Мета | Перевірити код `app/` (коміт `091f18d`) на суперечності вимогам `docs/requirements.md` і `docs/api-contract.md` |
+| Передані матеріали | Контракт із `docs/requirements.md` та `docs/api-contract.md` і фактичний код `app/` (`schemas.py`, `filters.py`, `service.py`, `routes.py`, `database.py`, `main.py`) |
+| Ключовий запит | «Знайди суперечності з вимогами. Для кожної наведи два фрагменти, що конфліктують, і мінімальне виправлення. Не переписуй документ.» |
+| Прийнято / відхилено | Прямих суперечностей не виявлено. Із 2 межових зауважень: прийнято вирівнювання імені path-параметра в OpenAPI на `{id}` через `Path(..., alias="id", ge=1)` (плюс власна знахідка `open_connection` із `conn.close()` у `app/database.py` — коміт `997377b`); відхилено переробку під конкурентний TOCTOU (поза межами локального однопроцесного кейсу `ADR-01`) |
+| Перевірка | Повторний прогін `pytest -q` (`99 passed`), `ruff` (`All checks passed!`), `bandit -q -r app` (`0 issues`), перевірка незмінності SHA256 `data/app.db` (`NFR-03`) |
+| Артефакт | `app/database.py`, `app/routes.py` (`997377b`), `docs/self-review.md` |
