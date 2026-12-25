@@ -9,8 +9,8 @@
   - `lab02-implemented` / `R0` (і базовий набір `T0`): **`14b4fae`**
   - Заморожений розширений набір `T1` (до першого прогону на мутаціях): **`bf579c3`**
   - Гіпотези щодо `M1` і `M3` (до розбору з AI): **`d1601c6`** ([`docs/hypotheses-lr3.md`](./hypotheses-lr3.md))
-  - Експериментальні гілки (поза `main`): `exp/m1-reopen` (`2ae6915` → фікс `8238a2f`), `exp/m2-partial-patch` (`a454942`), `exp/m3-sql-apostrophe` (`bdb2a14` → фікс `2e7e657`)
-  - Плановий фінальний тег: **`lab03-verified`**
+  - Експериментальні гілки (3 незалежні копії від `R0 = 14b4fae` поза `main`): `exp/m1-reopen` (`2ae6915` → фікс `8238a2f`), `exp/m2-partial-patch` (`a454942`), `exp/m3-sql-apostrophe` (`bdb2a14` → фікс `2e7e657`)
+  - Фінальний тег: **`lab03-verified`** (фіксується на фінальному перевіреному коміті `main` після підтвердження виконавця)
 
 ---
 
@@ -25,8 +25,8 @@
 | Покриття гілок `app/` на `R0` | `56 / 62` (`90.32%`) | `56 / 62` (`90.32%`) | `reports/lr3/coverage-t0.json`, `coverage-t1.json` |
 | Комбіноване покриття `--cov-branch` | `96.26%` (`96%`) | `96.26%` (`96%`) | `coverage-t0.json`, `coverage-t1.json` |
 | Виявлено мутацій / придатних (`MS(T)`) | **`2 / 3` (`66.7%`)** | **`3 / 3` (`100.0%`)** | `reports/lr3/mutation-matrix.csv` |
-| Час повного прогону `pytest -q` на `R0` | `13.85 s` (`12.11 s` з `--cov`) | `9.86 s` (`10.70 s` з `--cov`) | Локальний запуск на Windows |
-| Сценарії за контрактом ЛР1 | `T01–T14`, `test_filters.py`, `health`/`users` (99 випадків) | Додано +8 випадків: апостроф у `title` і `body` (`AC-01-01`, `AC-06-01`), атомарний `PATCH` `medium→high` + `assignee_id=999` (`AC-03-02`, `AC-07-02`), явний `assignee_id=null` у `POST` (`FR-05`), path `id` `0/-1/abc` (`AC-02-03`), порядок Варіанту А у `POST /comments` (`AC-06-02`), мінімальна довжина `1` у коментарі (`AC-06-02`), повний рестарт із `CLOSED` і 2 коментарями + відсутність `"comments"` у `GET /issues/{id}` (`AC-07-01`, `AC-02-01`) | `tests/test_student_scenarios.py`, `tests/test_ai_generated.py`, [`docs/traceability.csv`](./traceability.csv) |
+| Час повного прогону `pytest -q` на `R0` | `13.85 s` (`12.11 s` з `--cov`) | `9.86 s` (`10.70 s` з `--cov`) | Локальний запуск на Windows *(коливання ~10–14 с у межах фонового навантаження ОС)* |
+| Сценарії за контрактом ЛР1 | Збережено без змін усі `T01–T14` (зокрема `T02` межі `title`, `T06` перетин фільтрів, `T07–T08` `PATCH`/`null`/виконавець, `T09–T10` усі 9 пар статусів у `test_status_transition_matrix_3x3`), `test_filters.py`, `health`/`users` (99 випадків) | Додано +8 випадків: апостроф у `title` і `body` (`AC-01-01`, `AC-06-01`), атомарний `PATCH` `medium→high` + `assignee_id=999` (`AC-03-02`, `AC-07-02`), явний `assignee_id=null` у `POST` (`FR-05`), path `id` `0/-1/abc` (`AC-02-03`), порядок Варіанту А у `POST /comments` (`AC-06-02`), мінімальна довжина `1` у коментарі (`AC-06-02`), повний рестарт із `CLOSED` і 2 коментарями + відсутність `"comments"` у `GET /issues/{id}` (`AC-07-01`, `AC-02-01`) | `tests/test_student_scenarios.py`, `tests/test_ai_generated.py`, [`docs/traceability.csv`](./traceability.csv) |
 
 **Ключове спостереження:** покриття рядків (`97.35%`) і гілок (`90.32%`) між `T0` і `T1` **не змінилося** (оскільки залишилися лише захисні гілки на кшталт `rollback` у `open_connection` і `row is None` після `INSERT`/`UPDATE`), але сила виявлення дефектів зросла з **`66.7%` до `100.0%`**. Це наочно показує, що саме якість тестових оракулів (апостроф у `title`), а не голий відсоток покриття рядків, виявляє порушення безпечної параметризації SQL.
 
@@ -76,7 +76,7 @@
 | Версія (гілка, коміт) | Контрольна перевірка | Виявив `T0` (`14b4fae`)? | Виявив `T1` (`bf579c3`)? | Доказ у протоколі |
 | --- | --- | --- | --- | --- |
 | **`M1`** (`exp/m1-reopen`, `2ae6915`) — повторне відкриття `CLOSED → OPEN` | `CLOSED→OPEN` → `200`, `GET` → `OPEN` | **Так** (`1 failed, 98 passed`) | **Так** (`1 failed, 106 passed`) | Успадкований `T10` (`test_status_transition_matrix_3x3[CLOSED-OPEN-409]`): `assert 200 == 409` (`t0-on-m1.log`, `t1-on-m1.log`) |
-| **`M2`** (`exp/m2-partial-patch`, `a454942`) — частковий `PATCH` до перевірки `assignee_id` | `before: medium, 1` → `PATCH 422` → `after: high, 1` | **Так** (`2 failed, 97 passed`) | **Так** (`3 failed, 104 passed`) | `test_patch_issue_validation_errors_are_atomic[payload14]`, `test_rejected_requests_preserve_data_integrity`, `test_patch_issue_is_atomic_on_unknown_assignee`: після `422` повторний `GET` показав змінений `priority` (`t0-on-m2.log`, `t1-on-m2.log`) |
+| **`M2`** (`exp/m2-partial-patch`, `a454942`) — частковий `PATCH` до перевірки `assignee_id` | `before: medium, 1` → `PATCH 422` → `after: high, 1` | **Так** (`2 failed, 97 passed`) | **Так** (`3 failed, 104 passed`) | У `T0`: `test_patch_issue_validation_errors_are_atomic[payload14]` (`medium, 1` → `PATCH 422` → `GET: low, 1`) і `test_rejected_requests_preserve_data_integrity` (`medium, 1` → `PATCH 422` → `GET: high, 1`); у `T1` додатково: `test_patch_issue_is_atomic_on_unknown_assignee` (`medium, 1` → `PATCH 422` → `GET: high, 1`) (`t0-on-m2.log`, `t1-on-m2.log`) |
 | **`M3`** (`exp/m3-sql-apostrophe`, `bdb2a14`) — SQL-інтерполяція `title` | `Save button` → `201`, `O'Brien` → `500` | **Ні** (`99 passed`) | **Так** (`2 failed, 105 passed`) | `test_create_issue_preserves_straight_apostrophe_in_title` і `test_student_issue_creation_order_tiebreaker_and_apostrophe_in_title`: `sqlite3.OperationalError: near "Brien": syntax error` на `app/database.py:105` (`t1-on-m3.log`) |
 | **Mutation Score `MS(T)`** | Придатних мутацій: `3` | **`2 / 3 = 66.7%`** | **`3 / 3 = 100.0%`** | `T1` закрив сліпу зону `T0` щодо апострофа в `title` (`+33.3 п.п.`) |
 
@@ -145,14 +145,15 @@
 | AI (`AI-10`, `T_AI` #7) | `R0` (`14b4fae`) | Тест #7 (`test_patch_issue_with_apostrophe_is_atomic_and_get_excludes_comments`) потрібний як окремий новий сценарій | **Спростовано (`FP` як унікальна прогалина — дубль)** | Перевірено проти `test_student_scenarios.py` та тесту #2: обидві перевірки дублювалися, тому тест відхилено |
 
 **Точність тверджень `TP / (TP + FP)` окремо за джерелами:**
-- Сканер `Bandit`: `1 / (1 + 0) = 100.0%` (`0` неперевірених).
-- AI-діагностика дефектів (`AI-11`, `AI-12`): `2 / (2 + 0) = 100.0%` (`0` неперевірених).
-- AI-генерація тестів (`AI-10`, оцінка унікальної цінності тестів): `6 / (6 + 1) = 85.7%` (усі 7 мали коректні оракули за контрактом, але 1 відхилено через дублювання).
+- **Сканер (`Bandit`):** `1 / (1 + 0) = 100.0%` (`0` неперевірених).
+- **AI (разом за всіма зверненнями ЛР3):** `(2 + 6) / (2 + 6 + 1) = 8 / 9 = 88.9%` (`0` неперевірених), у тому числі:
+  - AI-діагностика дефектів (`AI-11`, `AI-12`): `2 / (2 + 0) = 100.0%`;
+  - AI-генерація тестів (`AI-10`, унікальна цінність): `6 / (6 + 1) = 85.7%` (усі 7 мали коректні оракули за контрактом, але 1 відхилено через дублювання).
 
 ---
 
-## 6. Інтеграція, самоперевірка, обмеження та внесок
+## 6. Інтеграція, самоперевірка, артефакти, обмеження та внесок
 
-- **Інтеграційна гілка `main`:** містить незмінну бізнес-логіку `R0` (реальних дефектів у `R0` не виявлено), заморожений розширений набір `T1` (`107` тестів), `docs/hypotheses-lr3.md`, `docs/lab-03.md`, оновлений `docs/traceability.csv`, `docs/ai-log.md`, `docs/self-review.md` та всі звіти/патчі у `reports/lr3/`. Експериментальні мутації `M1–M3` та їхні виправлення збережено окремо у гілках `exp/m1-reopen`, `exp/m2-partial-patch`, `exp/m3-sql-apostrophe`.
+- **Інтеграційна гілка `main`:** містить незмінну бізнес-логіку `R0` (реальних дефектів у `R0` не виявлено), заморожений розширений набір `T1` (`107` тестів), [`docs/hypotheses-lr3.md`](./hypotheses-lr3.md), [`docs/lab-03.md`](./lab-03.md), оновлений [`docs/traceability.csv`](./traceability.csv), [`docs/ai-log.md`](./ai-log.md), [`docs/self-review.md`](./self-review.md) та всі звіти/логи/патчі у `reports/lr3/` (`t-ai-draft.txt`, `coverage-t0.json`, `coverage-t1.json`, `bandit-r0.json`, `bandit-m3.json`, `bandit-m3-fixed.json`, `mutation-matrix.csv`, `t0-on-m1..3.log`, `t1-on-m1..3.log`, `m1..3-mutation.patch`, `m1/m3-fix.patch`). Експериментальні мутації `M1–M3` та їхні виправлення збережено окремо у гілках `exp/m1-reopen`, `exp/m2-partial-patch`, `exp/m3-sql-apostrophe`.
 - **Обмеження експерименту:** відкритий експеримент (виконавець бачив картки), оцінка сили тестів стосується саме трьох контрольованих мутацій, а не всіх можливих дефектів системи; індивідуальне виконання замінило командне рев'ю двоступеневою самоперевіркою (`docs/self-review.md`).
 - **Внесок учасника:** Косенко Владислав (ПЗПІ-23-10) — початкові вимірювання `R0`/`T0`, написання власних сценаріїв `test_student_scenarios.py`, збереження й аудит `T_AI`, заморозка `T1`, підготовка та прогін 3 незалежних мутацій `M1–M3`, формулювання гіпотез до AI, фікси `M1` (зі Skill `v1`) і `M3`, аудит `Bandit` і реєстр висновків, фінальна самоперевірка.
