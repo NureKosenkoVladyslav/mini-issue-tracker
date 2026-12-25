@@ -28,7 +28,7 @@ from app.schemas import (
 ALLOWED_STATUS_TRANSITIONS: dict[IssueStatus, frozenset[IssueStatus]] = {
     "OPEN": frozenset({"OPEN", "IN_PROGRESS", "CLOSED"}),
     "IN_PROGRESS": frozenset({"IN_PROGRESS", "CLOSED"}),
-    "CLOSED": frozenset({"CLOSED"}),
+    "CLOSED": frozenset({"CLOSED", "OPEN"}),
 }
 
 
