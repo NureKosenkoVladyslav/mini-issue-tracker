@@ -128,3 +128,47 @@ def fetch_issue_by_id(db_path: Path | str, issue_id: int) -> dict[str, Any] | No
             (issue_id,),
         ).fetchone()
     return dict(row) if row is not None else None
+
+
+def insert_comment(
+    db_path: Path | str,
+    *,
+    issue_id: int,
+    author_id: int,
+    body: str,
+    created_at: str,
+) -> dict[str, Any]:
+    with get_connection(db_path) as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO comments (issue_id, author_id, body, created_at)
+            VALUES (?, ?, ?, ?);
+            """,
+            (issue_id, author_id, body, created_at),
+        )
+        comment_id = cursor.lastrowid
+        row = conn.execute(
+            """
+            SELECT id, issue_id, author_id, body, created_at
+            FROM comments
+            WHERE id = ?;
+            """,
+            (comment_id,),
+        ).fetchone()
+        conn.commit()
+    assert row is not None
+    return dict(row)
+
+
+def fetch_comments_for_issue(db_path: Path | str, issue_id: int) -> list[dict[str, Any]]:
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT id, issue_id, author_id, body, created_at
+            FROM comments
+            WHERE issue_id = ?
+            ORDER BY created_at ASC, id ASC;
+            """,
+            (issue_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]

@@ -2,15 +2,25 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Path as FastAPIPath, status
+from fastapi import APIRouter, HTTPException, status
+from fastapi import Path as FastAPIPath
 
 from app.database import fetch_users
-from app.schemas import HealthOut, IssueCreate, IssueOut, UserOut
+from app.schemas import (
+    CommentCreate,
+    CommentOut,
+    HealthOut,
+    IssueCreate,
+    IssueOut,
+    UserOut,
+)
 from app.service import (
     IssueNotFoundError,
     ValidationBusinessError,
+    add_comment,
     create_issue,
     get_issue,
+    list_comments,
     list_issues,
 )
 
@@ -46,6 +56,40 @@ def build_router(db_path: Path) -> APIRouter:
     ) -> IssueOut:
         try:
             return get_issue(db_path, issue_id)
+        except IssueNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @router.post(
+        "/issues/{issue_id}/comments",
+        response_model=CommentOut,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def add_comment_endpoint(
+        payload: CommentCreate,
+        issue_id: int = FastAPIPath(..., ge=1),
+    ) -> CommentOut:
+        try:
+            return add_comment(db_path, issue_id, payload)
+        except IssueNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+        except ValidationBusinessError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=str(exc),
+            ) from exc
+
+    @router.get("/issues/{issue_id}/comments", response_model=list[CommentOut])
+    def list_comments_endpoint(
+        issue_id: int = FastAPIPath(..., ge=1),
+    ) -> list[CommentOut]:
+        try:
+            return list_comments(db_path, issue_id)
         except IssueNotFoundError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

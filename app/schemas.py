@@ -49,3 +49,28 @@ class IssueOut(BaseModel):
     priority: Priority
     assignee_id: int | None
     created_at: str
+
+
+class CommentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    author_id: StrictInt = Field(..., ge=1)
+    body: StrictStr
+
+    @field_validator("body")
+    @classmethod
+    def validate_and_trim_body(cls, value: str) -> str:
+        if len(value) > 1000:
+            raise ValueError("comment body must be at most 1000 characters")
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("comment body must not be empty")
+        return trimmed
+
+
+class CommentOut(BaseModel):
+    id: int
+    issue_id: int
+    author_id: int
+    body: str
+    created_at: str
