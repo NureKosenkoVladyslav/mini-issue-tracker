@@ -143,3 +143,31 @@
 | Прийнято / відхилено | Сирий текст збережено без змін у `reports/lr3/t-ai-draft.txt`. Оцінка 7 тестів: **5 прийнято без змістовних правок** (`test_patch_issue_is_atomic_on_unknown_assignee`, `test_create_issue_with_explicit_null_assignee`, `test_invalid_issue_id_path_returns_422_for_issue_and_comments_endpoints`, `test_create_comment_variant_a_validation_order_for_missing_issue`, `test_create_comment_min_length_after_strip_and_apostrophe_body`), **1 змінено** (`test_create_issue_preserves_straight_apostrophe_in_title` — відділено контрольну назву `Save button` від `O'Brien` і додано перевірку `status == "OPEN"` та UTC `Z`), **1 відхилено** (`test_patch_issue_with_apostrophe_is_atomic_and_get_excludes_comments` — дублює перевірку `assignee_id=999` з тесту #2 і відсутність `"comments"` зі студентського `test_student_scenarios.py`) |
 | Перевірка | Кожний оракул звірено з `docs/requirements.md`; об'єднаний набір `T1` (`99 T0 + 6 AI + 2 студентські = 107`) прогнано на незмінному `R0` (`14b4fae`) з виміром покриття (`reports/lr3/coverage-t1.json`) та `ruff` до першого запуску на мутаціях |
 | Артефакт | `reports/lr3/t-ai-draft.txt`, `tests/test_ai_generated.py`, `tests/test_student_scenarios.py`, `reports/lr3/coverage-t1.json` |
+
+## AI-11. Локалізація та виправлення дефекту `M1` через Skill `tracker-slice v1` (ЛР3, Крок 7–8)
+
+| Поле | Значення |
+|---|---|
+| Лабораторна, дата | ЛР3, 2026-12-25 21:23 +0100 |
+| Учасник | Косенко В. В. |
+| Інструмент, режим, модель | Antigravity (агентний режим із Skill `tracker-slice v1`, зріз B, окрема робоча копія worktree `exp/m1-reopen`), модель Gemini |
+| Мета | Зіставити гіпотезу з `docs/hypotheses-lr3.md` (`d1601c6`) та падіння `T10` із контрактом ЛР1 і внести мінімальне виправлення в `app/service.py` без зміни тестів |
+| Передані матеріали | `.agents/skills/tracker-slice/SKILL.md` (v1), `references/slices.md` (зріз B), `docs/requirements.md` §6.1, гіпотеза `M1`, вивід падіння `T10` (`assert 200 == 409`) |
+| Ключовий запит | «Застосуй Skill `tracker-slice` v1 до зрізу B. `T10` очікує `409` і статус `CLOSED` після повторного `GET`. Ось фактичний результат і моя гіпотеза. Зістав причину з контрактом і внеси мінімальну зміну лише в реалізації без зміни тестів» |
+| Прийнято / відхилено | Прийнято мінімальний 1-рядковий патч (`app/service.py:31`: прибрано `"OPEN"` із `ALLOWED_STATUS_TRANSITIONS["CLOSED"]`); жодних змін у `tests/` |
+| Перевірка | До фіксу `T10` падав (`200 == 409`); після фіксу `T10` пройшов (`1 passed`), `test_issues.py` (`75 passed`), повний `T1` пройшов двічі поспіль (`107 passed` за `11.56s` та `8.96s`), `ruff` (`All checks passed!`) |
+| Артефакт | Гілка `exp/m1-reopen` (`2ae6915` → `8238a2f`), `reports/lr3/m1-fix.patch` |
+
+## AI-12. Діагностика та виправлення дефекту `M3` (SQL-параметризація `title`) (ЛР3, Крок 7–8, 10)
+
+| Поле | Значення |
+|---|---|
+| Лабораторна, дата | ЛР3, 2026-12-25 21:23 +0100 |
+| Учасник | Косенко В. В. |
+| Інструмент, режим, модель | Antigravity (агентний режим, окрема робоча копія worktree `exp/m3-sql-apostrophe`), модель Gemini |
+| Мета | Підтвердити гіпотезу з `docs/hypotheses-lr3.md` (`d1601c6`) та усунути інтерполяцію `title` в SQL (`sqlite3.OperationalError` + `Bandit B608`) без зміни тестів |
+| Передані матеріали | Гіпотеза `M3`, вивід падіння тестів з `"O'Brien"`, звіт `bandit-m3.json` (`B608` на `app\database.py:102`), `app/database.py::insert_issue` |
+| Ключовий запит | Перевірити `insert_issue` у `m3/app/database.py`, відновити зв'язування `title` параметром `?` без зміни тестів і перевірити `pytest`, `ruff` та `bandit-m3-fixed.json` |
+| Прийнято / відхилено | Прийнято мінімальний 2-рядковий патч у `app/database.py` (`VALUES (?, ?, ?, ?, ?, ?)` із `title` у кортежі параметрів); жодних змін у `tests/` |
+| Перевірка | До фіксу падали 2 тести з апострофом (`sqlite3.OperationalError: near "Brien": syntax error`); після фіксу цільові тести `3 passed`, повний `T1` двічі поспіль `107 passed` (`9.10s`, `18.22s`), `ruff` (`All checks passed!`), `bandit-m3-fixed.json` (`0 issues`, `B608` зник) |
+| Артефакт | Гілка `exp/m3-sql-apostrophe` (`bdb2a14` → `2e7e657`), `reports/lr3/m3-fix.patch`, `reports/lr3/bandit-m3-fixed.json` |

@@ -1,0 +1,8 @@
+Mutation,Branch,MutationCommit,FixedCommit,Suite,SuiteCommit,Detected,FailedCount,TotalTests,KeyFailingTest,Evidence
+M1,exp/m1-reopen,2ae6915,8238a2f,T0,14b4fae,Yes,1,99,tests/test_issues.py::test_status_transition_matrix_3x3[CLOSED-OPEN-409],Expected 409 got 200 and status OPEN on GET (reports/lr3/t0-on-m1.log)
+M2,exp/m2-partial-patch,a454942,N/A (detection+analysis),T0,14b4fae,Yes,2,99,tests/test_issues.py::test_patch_issue_validation_errors_are_atomic[payload14],PATCH returned 422 but GET showed priority changed (reports/lr3/t0-on-m2.log)
+M3,exp/m3-sql-apostrophe,bdb2a14,2e7e657,T0,14b4fae,No,0,99,NONE,All 99 T0 tests passed because T0 lacked an apostrophe title case (reports/lr3/t0-on-m3.log)
+M1,exp/m1-reopen,2ae6915,8238a2f,T1,bf579c3,Yes,1,107,tests/test_issues.py::test_status_transition_matrix_3x3[CLOSED-OPEN-409],Expected 409 got 200 and status OPEN on GET (reports/lr3/t1-on-m1.log)
+M2,exp/m2-partial-patch,a454942,N/A (detection+analysis),T1,bf579c3,Yes,3,107,tests/test_ai_generated.py::test_patch_issue_is_atomic_on_unknown_assignee,PATCH 422 but GET showed priority='high' instead of 'medium' with assignee_id=1 (reports/lr3/t1-on-m2.log)
+M3,exp/m3-sql-apostrophe,bdb2a14,2e7e657,T1,bf579c3,Yes,2,107,tests/test_ai_generated.py::test_create_issue_preserves_straight_apostrophe_in_title + tests/test_student_scenarios.py::test_student_issue_creation_order_tiebreaker_and_apostrophe_in_title,Save button=201 but O'Brien raised sqlite3.OperationalError near Brien (reports/lr3/t1-on-m3.log)
+SUMMARY,MS(T0)=2/3 (66.7%),MS(T1)=3/3 (100.0%),,T0 vs T1,14b4fae vs bf579c3,Delta=+33.3pp,,,Both suites verified on same R0=14b4fae (100% pass on R0),Bandit M3 detected B608 at app/database.py:102 and 0 issues after fix 2e7e657

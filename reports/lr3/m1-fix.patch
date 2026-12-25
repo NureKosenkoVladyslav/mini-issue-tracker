@@ -1,0 +1,19 @@
+﻿commit 8238a2f0f051d3da4d1a0353c21b43575c2aaf74
+Author: NureKosenkoVladyslav <Vladyslav.kosenko@nure.ua>
+Date:   Fri Dec 25 21:25:39 2026 +0100
+
+    fix(lr3-m1): disallow CLOSED -> OPEN transition via tracker-slice skill v1
+
+diff --git a/app/service.py b/app/service.py
+index e14934b..af672bc 100644
+--- a/app/service.py
++++ b/app/service.py
+@@ -28,7 +28,7 @@ from app.schemas import (
+ ALLOWED_STATUS_TRANSITIONS: dict[IssueStatus, frozenset[IssueStatus]] = {
+     "OPEN": frozenset({"OPEN", "IN_PROGRESS", "CLOSED"}),
+     "IN_PROGRESS": frozenset({"IN_PROGRESS", "CLOSED"}),
+-    "CLOSED": frozenset({"CLOSED", "OPEN"}),
++    "CLOSED": frozenset({"CLOSED"}),
+ }
+ 
+ 

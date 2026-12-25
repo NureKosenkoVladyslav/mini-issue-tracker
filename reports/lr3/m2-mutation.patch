@@ -1,0 +1,54 @@
+﻿commit a454942fb73159371286992306e01f2348a7e2a7
+Author: NureKosenkoVladyslav <Vladyslav.kosenko@nure.ua>
+Date:   Fri Dec 25 21:21:10 2026 +0100
+
+    exp(lr3): introduce controlled mutation M2 (partial PATCH write before assignee check)
+
+diff --git a/app/service.py b/app/service.py
+index af672bc..cdbfe83 100644
+--- a/app/service.py
++++ b/app/service.py
+@@ -95,10 +95,6 @@ def patch_issue(db_path: Path | str, issue_id: int, payload: IssuePatch) -> Issu
+         raise ConflictError("Closed issue cannot be edited")
+ 
+     fields = payload.model_fields_set
+-    if "assignee_id" in fields and payload.assignee_id is not None:
+-        if not user_exists(db_path, payload.assignee_id):
+-            raise ValidationBusinessError(f"Unknown user id: {payload.assignee_id}")
+-
+     title: str = (
+         payload.title
+         if ("title" in fields and payload.title is not None)
+@@ -114,16 +110,30 @@ def patch_issue(db_path: Path | str, issue_id: int, payload: IssuePatch) -> Issu
+         if ("priority" in fields and payload.priority is not None)
+         else current["priority"]
+     )
+-    assignee_id = payload.assignee_id if "assignee_id" in fields else current["assignee_id"]
+ 
++    # Intentional M2 defect: persist non-assignee fields before checking assignee_id
+     updated = update_issue(
+         db_path,
+         issue_id=issue_id,
+         title=title,
+         description=description,
+         priority=priority,
+-        assignee_id=assignee_id,
++        assignee_id=current["assignee_id"],
+     )
++
++    if "assignee_id" in fields and payload.assignee_id is not None:
++        if not user_exists(db_path, payload.assignee_id):
++            raise ValidationBusinessError(f"Unknown user id: {payload.assignee_id}")
++
++    if "assignee_id" in fields:
++        updated = update_issue(
++            db_path,
++            issue_id=issue_id,
++            title=title,
++            description=description,
++            priority=priority,
++            assignee_id=payload.assignee_id,
++        )
+     if updated is None:
+         raise IssueNotFoundError("Issue not found")
+     return IssueOut(**updated)

@@ -1,0 +1,29 @@
+﻿commit bdb2a1460b01c644b5da9400ed1351cc7cd66364
+Author: NureKosenkoVladyslav <Vladyslav.kosenko@nure.ua>
+Date:   Fri Dec 25 21:21:10 2026 +0100
+
+    exp(lr3): introduce controlled mutation M3 (SQL interpolation for title in insert_issue)
+
+diff --git a/app/database.py b/app/database.py
+index 08e2684..54ac885 100644
+--- a/app/database.py
++++ b/app/database.py
+@@ -98,12 +98,13 @@ def insert_issue(
+     created_at: str,
+ ) -> dict[str, Any]:
+     with open_connection(db_path) as conn:
++        query = (
++            "INSERT INTO issues (title, description, status, priority, assignee_id, created_at) "
++            f"VALUES ('{title}', ?, ?, ?, ?, ?);"
++        )
+         cursor = conn.execute(
+-            """
+-            INSERT INTO issues (title, description, status, priority, assignee_id, created_at)
+-            VALUES (?, ?, ?, ?, ?, ?);
+-            """,
+-            (title, description, status, priority, assignee_id, created_at),
++            query,
++            (description, status, priority, assignee_id, created_at),
+         )
+         issue_id = cursor.lastrowid
+         row = conn.execute(

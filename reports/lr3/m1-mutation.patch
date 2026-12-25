@@ -1,0 +1,19 @@
+﻿commit 2ae6915a400e48a3f8f9a718a08fb806c92892e4
+Author: NureKosenkoVladyslav <Vladyslav.kosenko@nure.ua>
+Date:   Fri Dec 25 21:21:09 2026 +0100
+
+    exp(lr3): introduce controlled mutation M1 (allow CLOSED -> OPEN)
+
+diff --git a/app/service.py b/app/service.py
+index af672bc..e14934b 100644
+--- a/app/service.py
++++ b/app/service.py
+@@ -28,7 +28,7 @@ from app.schemas import (
+ ALLOWED_STATUS_TRANSITIONS: dict[IssueStatus, frozenset[IssueStatus]] = {
+     "OPEN": frozenset({"OPEN", "IN_PROGRESS", "CLOSED"}),
+     "IN_PROGRESS": frozenset({"IN_PROGRESS", "CLOSED"}),
+-    "CLOSED": frozenset({"CLOSED"}),
++    "CLOSED": frozenset({"CLOSED", "OPEN"}),
+ }
+ 
+ 
