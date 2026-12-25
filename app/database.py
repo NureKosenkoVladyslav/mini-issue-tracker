@@ -100,11 +100,11 @@ def insert_issue(
     with open_connection(db_path) as conn:
         query = (
             "INSERT INTO issues (title, description, status, priority, assignee_id, created_at) "
-            f"VALUES ('{title}', ?, ?, ?, ?, ?);"
+            "VALUES (?, ?, ?, ?, ?, ?);"
         )
         cursor = conn.execute(
             query,
-            (description, status, priority, assignee_id, created_at),
+            (title, description, status, priority, assignee_id, created_at),
         )
         issue_id = cursor.lastrowid
         row = conn.execute(
