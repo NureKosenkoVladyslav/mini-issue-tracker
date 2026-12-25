@@ -1,11 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
-
-from app.database import get_connection
 
 
 def test_add_and_list_comments_order_and_trim(client: TestClient) -> None:
@@ -62,7 +58,7 @@ def test_comment_validation_errors(
 
 
 def test_comment_missing_issue_404_and_closed_issue_allowed(
-    client: TestClient, db_path: Path
+    client: TestClient,
 ) -> None:
     """T12 / AC-06-01 / AC-06-02: missing issue gives 404; CLOSED issue accepts comments."""
     post_missing = client.post(
@@ -75,9 +71,8 @@ def test_comment_missing_issue_404_and_closed_issue_allowed(
     assert get_missing.status_code == 404
 
     issue_id = client.post("/issues", json={"title": "Closed issue for comment"}).json()["id"]
-    with get_connection(db_path) as conn:
-        conn.execute("UPDATE issues SET status = ? WHERE id = ?;", ("CLOSED", issue_id))
-        conn.commit()
+    close_resp = client.patch(f"/issues/{issue_id}/status", json={"status": "CLOSED"})
+    assert close_resp.status_code == 200
 
     resp = client.post(
         f"/issues/{issue_id}/comments",

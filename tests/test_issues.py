@@ -448,3 +448,66 @@ def test_rejected_requests_preserve_data_integrity(client: TestClient) -> None:
     assert client.get(f"/issues/{issue_id}").json() == issue_before
     assert client.get("/issues").json() == list_before
     assert client.get(f"/issues/{issue_id}/comments").json() == comments_before
+
+
+def test_list_issues_status_and_priority_filters_and_intersection(
+    client: TestClient,
+) -> None:
+    """T04 / T05 / T06 / AC-02-02: single status, single priority, combined AND, and empty []."""
+    i1 = client.post("/issues", json={"title": "Open high 1", "priority": "high"}).json()
+    i2 = client.post("/issues", json={"title": "Open low", "priority": "low"}).json()
+    i3 = client.post("/issues", json={"title": "In progress high", "priority": "high"}).json()
+    i4 = client.post("/issues", json={"title": "Closed medium", "priority": "medium"}).json()
+    i5 = client.post("/issues", json={"title": "Open high 2", "priority": "high"}).json()
+
+    assert (
+        client.patch(f"/issues/{i3['id']}/status", json={"status": "IN_PROGRESS"}).status_code
+        == 200
+    )
+    assert (
+        client.patch(f"/issues/{i4['id']}/status", json={"status": "CLOSED"}).status_code == 200
+    )
+
+    # T04: status filter alone & zero matches
+    open_resp = client.get("/issues", params={"status": "OPEN"})
+    assert open_resp.status_code == 200
+    assert [i["id"] for i in open_resp.json()] == [i1["id"], i2["id"], i5["id"]]
+
+    closed_resp = client.get("/issues", params={"status": "CLOSED"})
+    assert closed_resp.status_code == 200
+    assert [i["id"] for i in closed_resp.json()] == [i4["id"]]
+
+    no_match = client.get("/issues", params={"status": "CLOSED", "priority": "high"})
+    assert no_match.status_code == 200
+    assert no_match.json() == []
+
+    # T05: priority filter alone
+    high_resp = client.get("/issues", params={"priority": "high"})
+    assert high_resp.status_code == 200
+    assert [i["id"] for i in high_resp.json()] == [i1["id"], i3["id"], i5["id"]]
+
+    # T06: combined AND filter returns strictly the intersection in creation order
+    combined = client.get("/issues", params={"status": "OPEN", "priority": "high"})
+    assert combined.status_code == 200
+    assert [i["id"] for i in combined.json()] == [i1["id"], i5["id"]]
+
+
+@pytest.mark.parametrize(
+    "query_string",
+    [
+        "status=open",
+        "status=UNKNOWN",
+        "status=",
+        "priority=HIGH",
+        "priority=urgent",
+        "priority=",
+        "status=OPEN&priority=urgent",
+        "status=bad&priority=high",
+    ],
+)
+def test_list_issues_rejects_invalid_filter_values(
+    client: TestClient, query_string: str
+) -> None:
+    """T05 / AC-02-03: unknown, wrong-case, or empty query filters return 422."""
+    resp = client.get(f"/issues?{query_string}")
+    assert resp.status_code == 422

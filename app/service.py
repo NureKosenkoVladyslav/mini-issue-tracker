@@ -13,6 +13,7 @@ from app.database import (
     user_exists,
 )
 from app.database import update_issue_status as db_update_issue_status
+from app.filters import matches_priority, matches_status
 from app.schemas import (
     CommentCreate,
     CommentOut,
@@ -21,6 +22,7 @@ from app.schemas import (
     IssuePatch,
     IssueStatus,
     IssueStatusUpdate,
+    Priority,
 )
 
 ALLOWED_STATUS_TRANSITIONS: dict[IssueStatus, frozenset[IssueStatus]] = {
@@ -62,9 +64,19 @@ def create_issue(db_path: Path | str, payload: IssueCreate) -> IssueOut:
     return IssueOut(**row)
 
 
-def list_issues(db_path: Path | str) -> list[IssueOut]:
+def list_issues(
+    db_path: Path | str,
+    *,
+    status_filter: IssueStatus | None = None,
+    priority_filter: Priority | None = None,
+) -> list[IssueOut]:
     rows = fetch_issues(db_path)
-    return [IssueOut(**row) for row in rows]
+    filtered = [
+        row
+        for row in rows
+        if matches_status(row, status_filter) and matches_priority(row, priority_filter)
+    ]
+    return [IssueOut(**row) for row in filtered]
 
 
 def get_issue(db_path: Path | str, issue_id: int) -> IssueOut:

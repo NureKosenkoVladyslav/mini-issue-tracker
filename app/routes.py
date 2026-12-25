@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi import Path as FastAPIPath
 
 from app.database import fetch_users
@@ -13,7 +13,9 @@ from app.schemas import (
     IssueCreate,
     IssueOut,
     IssuePatch,
+    IssueStatus,
     IssueStatusUpdate,
+    Priority,
     UserOut,
 )
 from app.service import (
@@ -52,8 +54,15 @@ def build_router(db_path: Path) -> APIRouter:
             ) from exc
 
     @router.get("/issues", response_model=list[IssueOut])
-    def list_issues_endpoint() -> list[IssueOut]:
-        return list_issues(db_path)
+    def list_issues_endpoint(
+        issue_status: IssueStatus | None = Query(default=None, alias="status"),
+        priority: Priority | None = Query(default=None),
+    ) -> list[IssueOut]:
+        return list_issues(
+            db_path,
+            status_filter=issue_status,
+            priority_filter=priority,
+        )
 
     @router.get("/issues/{issue_id}", response_model=IssueOut)
     def get_issue_endpoint(
