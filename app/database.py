@@ -71,3 +71,60 @@ def user_exists(db_path: Path | str, user_id: int) -> bool:
             (user_id,),
         ).fetchone()
     return row is not None
+
+
+def insert_issue(
+    db_path: Path | str,
+    *,
+    title: str,
+    description: str,
+    status: str,
+    priority: str,
+    assignee_id: int | None,
+    created_at: str,
+) -> dict[str, Any]:
+    with get_connection(db_path) as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO issues (title, description, status, priority, assignee_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?);
+            """,
+            (title, description, status, priority, assignee_id, created_at),
+        )
+        issue_id = cursor.lastrowid
+        row = conn.execute(
+            """
+            SELECT id, title, description, status, priority, assignee_id, created_at
+            FROM issues
+            WHERE id = ?;
+            """,
+            (issue_id,),
+        ).fetchone()
+        conn.commit()
+    assert row is not None
+    return dict(row)
+
+
+def fetch_issues(db_path: Path | str) -> list[dict[str, Any]]:
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT id, title, description, status, priority, assignee_id, created_at
+            FROM issues
+            ORDER BY created_at ASC, id ASC;
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def fetch_issue_by_id(db_path: Path | str, issue_id: int) -> dict[str, Any] | None:
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT id, title, description, status, priority, assignee_id, created_at
+            FROM issues
+            WHERE id = ?;
+            """,
+            (issue_id,),
+        ).fetchone()
+    return dict(row) if row is not None else None
