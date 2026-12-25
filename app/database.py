@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +23,20 @@ def get_connection(db_path: Path | str) -> sqlite3.Connection:
     return conn
 
 
+@contextmanager
+def open_connection(db_path: Path | str) -> Iterator[sqlite3.Connection]:
+    conn = get_connection(db_path)
+    try:
+        yield conn
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def init_db(db_path: Path | str = DEFAULT_DB_PATH) -> None:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -57,7 +71,7 @@ def init_db(db_path: Path | str = DEFAULT_DB_PATH) -> None:
 
 
 def fetch_users(db_path: Path | str) -> list[dict[str, Any]]:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         rows = conn.execute(
             "SELECT id, name FROM users ORDER BY id ASC;"
         ).fetchall()
@@ -65,7 +79,7 @@ def fetch_users(db_path: Path | str) -> list[dict[str, Any]]:
 
 
 def user_exists(db_path: Path | str, user_id: int) -> bool:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         row = conn.execute(
             "SELECT 1 FROM users WHERE id = ?;",
             (user_id,),
@@ -83,7 +97,7 @@ def insert_issue(
     assignee_id: int | None,
     created_at: str,
 ) -> dict[str, Any]:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         cursor = conn.execute(
             """
             INSERT INTO issues (title, description, status, priority, assignee_id, created_at)
@@ -107,7 +121,7 @@ def insert_issue(
 
 
 def fetch_issues(db_path: Path | str) -> list[dict[str, Any]]:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         rows = conn.execute(
             """
             SELECT id, title, description, status, priority, assignee_id, created_at
@@ -119,7 +133,7 @@ def fetch_issues(db_path: Path | str) -> list[dict[str, Any]]:
 
 
 def fetch_issue_by_id(db_path: Path | str, issue_id: int) -> dict[str, Any] | None:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         row = conn.execute(
             """
             SELECT id, title, description, status, priority, assignee_id, created_at
@@ -140,7 +154,7 @@ def update_issue(
     priority: str,
     assignee_id: int | None,
 ) -> dict[str, Any] | None:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         cursor = conn.execute(
             """
             UPDATE issues
@@ -169,7 +183,7 @@ def update_issue_status(
     issue_id: int,
     status: str,
 ) -> dict[str, Any] | None:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         cursor = conn.execute(
             """
             UPDATE issues
@@ -200,7 +214,7 @@ def insert_comment(
     body: str,
     created_at: str,
 ) -> dict[str, Any]:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         cursor = conn.execute(
             """
             INSERT INTO comments (issue_id, author_id, body, created_at)
@@ -224,7 +238,7 @@ def insert_comment(
 
 
 def fetch_comments_for_issue(db_path: Path | str, issue_id: int) -> list[dict[str, Any]]:
-    with get_connection(db_path) as conn:
+    with open_connection(db_path) as conn:
         rows = conn.execute(
             """
             SELECT id, issue_id, author_id, body, created_at

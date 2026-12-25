@@ -64,9 +64,9 @@ def build_router(db_path: Path) -> APIRouter:
             priority_filter=priority,
         )
 
-    @router.get("/issues/{issue_id}", response_model=IssueOut)
+    @router.get("/issues/{id}", response_model=IssueOut)
     def get_issue_endpoint(
-        issue_id: int = FastAPIPath(..., ge=1),
+        issue_id: int = FastAPIPath(..., alias="id", ge=1),
     ) -> IssueOut:
         try:
             return get_issue(db_path, issue_id)
@@ -76,10 +76,10 @@ def build_router(db_path: Path) -> APIRouter:
                 detail=str(exc),
             ) from exc
 
-    @router.patch("/issues/{issue_id}", response_model=IssueOut)
+    @router.patch("/issues/{id}", response_model=IssueOut)
     def patch_issue_endpoint(
         payload: IssuePatch,
-        issue_id: int = FastAPIPath(..., ge=1),
+        issue_id: int = FastAPIPath(..., alias="id", ge=1),
     ) -> IssueOut:
         try:
             return patch_issue(db_path, issue_id, payload)
@@ -99,10 +99,10 @@ def build_router(db_path: Path) -> APIRouter:
                 detail=str(exc),
             ) from exc
 
-    @router.patch("/issues/{issue_id}/status", response_model=IssueOut)
+    @router.patch("/issues/{id}/status", response_model=IssueOut)
     def update_issue_status_endpoint(
         payload: IssueStatusUpdate,
-        issue_id: int = FastAPIPath(..., ge=1),
+        issue_id: int = FastAPIPath(..., alias="id", ge=1),
     ) -> IssueOut:
         try:
             return update_issue_status(db_path, issue_id, payload)
@@ -118,13 +118,13 @@ def build_router(db_path: Path) -> APIRouter:
             ) from exc
 
     @router.post(
-        "/issues/{issue_id}/comments",
+        "/issues/{id}/comments",
         response_model=CommentOut,
         status_code=status.HTTP_201_CREATED,
     )
     def add_comment_endpoint(
         payload: CommentCreate,
-        issue_id: int = FastAPIPath(..., ge=1),
+        issue_id: int = FastAPIPath(..., alias="id", ge=1),
     ) -> CommentOut:
         try:
             return add_comment(db_path, issue_id, payload)
@@ -139,9 +139,9 @@ def build_router(db_path: Path) -> APIRouter:
                 detail=str(exc),
             ) from exc
 
-    @router.get("/issues/{issue_id}/comments", response_model=list[CommentOut])
+    @router.get("/issues/{id}/comments", response_model=list[CommentOut])
     def list_comments_endpoint(
-        issue_id: int = FastAPIPath(..., ge=1),
+        issue_id: int = FastAPIPath(..., alias="id", ge=1),
     ) -> list[CommentOut]:
         try:
             return list_comments(db_path, issue_id)
