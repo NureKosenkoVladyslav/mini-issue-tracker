@@ -129,3 +129,17 @@
 | Прийнято / відхилено | Прямих суперечностей не виявлено. Із 2 межових зауважень: прийнято вирівнювання імені path-параметра в OpenAPI на `{id}` через `Path(..., alias="id", ge=1)` (плюс власна знахідка `open_connection` із `conn.close()` у `app/database.py` — коміт `997377b`); відхилено переробку під конкурентний TOCTOU (поза межами локального однопроцесного кейсу `ADR-01`) |
 | Перевірка | Повторний прогін `pytest -q` (`99 passed`), `ruff` (`All checks passed!`), `bandit -q -r app` (`0 issues`), перевірка незмінності SHA256 `data/app.db` (`NFR-03`) |
 | Артефакт | `app/database.py`, `app/routes.py` (`997377b`), `docs/self-review.md` |
+
+## AI-10. Генерація додаткових тестів `T_AI` для прогалин `T0` (ЛР3, Крок 2–3)
+
+| Поле | Значення |
+|---|---|
+| Лабораторна, дата | ЛР3, 2026-12-25 21:17 +0100 |
+| Учасник | Косенко В. В. |
+| Інструмент, режим, модель | Antigravity (ізольований read-only субагент), модель Gemini |
+| Мета | Отримати до 8 нових тестів `pytest` для обраних прогалин `T0` щодо критеріїв приймання ЛР1 без зміни коду застосунку |
+| Передані матеріали | Фрагменти `docs/requirements.md`, `docs/api-contract.md`, фікстури `tests/conftest.py` та список 7 прогалин `T0` |
+| Ключовий запит | Написати один пакет із 7 нових тестів `pytest` для прогалин `T0` із посиланням на AC і перевіркою повторним `GET` у кожному тесті |
+| Прийнято / відхилено | Сирий текст збережено без змін у `reports/lr3/t-ai-draft.txt`. Оцінка 7 тестів: **5 прийнято без змістовних правок** (`test_patch_issue_is_atomic_on_unknown_assignee`, `test_create_issue_with_explicit_null_assignee`, `test_invalid_issue_id_path_returns_422_for_issue_and_comments_endpoints`, `test_create_comment_variant_a_validation_order_for_missing_issue`, `test_create_comment_min_length_after_strip_and_apostrophe_body`), **1 змінено** (`test_create_issue_preserves_straight_apostrophe_in_title` — відділено контрольну назву `Save button` від `O'Brien` і додано перевірку `status == "OPEN"` та UTC `Z`), **1 відхилено** (`test_patch_issue_with_apostrophe_is_atomic_and_get_excludes_comments` — дублює перевірку `assignee_id=999` з тесту #2 і відсутність `"comments"` зі студентського `test_student_scenarios.py`) |
+| Перевірка | Кожний оракул звірено з `docs/requirements.md`; об'єднаний набір `T1` (`99 T0 + 6 AI + 2 студентські = 107`) прогнано на незмінному `R0` (`14b4fae`) з виміром покриття (`reports/lr3/coverage-t1.json`) та `ruff` до першого запуску на мутаціях |
+| Артефакт | `reports/lr3/t-ai-draft.txt`, `tests/test_ai_generated.py`, `tests/test_student_scenarios.py`, `reports/lr3/coverage-t1.json` |

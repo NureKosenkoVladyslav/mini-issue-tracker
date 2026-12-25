@@ -1,0 +1,317 @@
+Нижче наведено готовий Python-модуль із рівно 7 новими тестами `pytest` для покриття обраних прогалин `T0` сервісу `Mini Issue Tracker` (ЛР3, Крок 2), без змін коду застосунку, а також коротке пояснення для кожного тесту.
+
+### Код модуля тестів (наприклад, `tests/test_t0_gaps.py`)
+
+```python
+"""Додаткові тести pytest (7 тестів) для покриття прогалин набору T0 (ЛР3, Крок 2)."""
+
+from fastapi.testclient import TestClient
+
+
+def test_create_issue_preserves_straight_apostrophe_in_title(client: TestClient) -> None:
+    """FR-01, FR-07, AC-01-01: точне збереження title з прямим апострофом після strip.
+
+    Очікувані дані після повторного GET /issues/{id}:
+    - статус 200;
+    - id збігається зі створеним;
+    - title == "Save button bug reported by O'Brien" (без екранування й спотворень);
+    - description == "", priority == "medium", assignee_id is None.
+    """
+    expected_title = "Save button bug reported by O'Brien"
+
+    create_resp = client.post(
+        "/issues",
+        json={"title": f"  {expected_title}  "},
+    )
+    assert create_resp.status_code == 201
+    created = create_resp.json()
+    assert created["title"] == expected_title
+    assert "'" in created["title"]
+
+    issue_id = created["id"]
+    get_resp = client.get(f"/issues/{issue_id}")
+    assert get_resp.status_code == 200
+    fetched = get_resp.json()
+
+    assert fetched["id"] == issue_id
+    assert fetched["title"] == expected_title
+    assert fetched["description"] == ""
+    assert fetched["priority"] == "medium"
+    assert fetched["assignee_id"] is None
+
+
+def test_patch_issue_is_atomic_on_unknown_assignee(client: TestClient) -> None:
+    """FR-03, FR-05, FR-07, AC-03-02, AC-07-02: атомарність PATCH при невідомому assignee_id=999.
+
+    Очікувані дані після повторного GET /issues/{id}:
+    - статус 200;
+    - priority залишається "medium", assignee_id залишається 1;
+    - title, description та весь об'єкт заявки повністю збігаються зі станом до PATCH.
+    """
+    create_resp = client.post(
+        "/issues",
+        json={
+            "title": "Atomicity check issue",
+            "description": "Original description",
+            "priority": "medium",
+            "assignee_id": 1,
+        },
+    )
+    assert create_resp.status_code == 201
+    issue_id = create_resp.json()["id"]
+
+    before_resp = client.get(f"/issues/{issue_id}")
+    assert before_resp.status_code == 200
+    before = before_resp.json()
+    assert before["priority"] == "medium"
+    assert before["assignee_id"] == 1
+
+    patch_resp = client.patch(
+        f"/issues/{issue_id}",
+        json={"priority": "high", "assignee_id": 999},
+    )
+    assert patch_resp.status_code == 422
+
+    after_resp = client.get(f"/issues/{issue_id}")
+    assert after_resp.status_code == 200
+    after = after_resp.json()
+
+    assert after["priority"] == "medium"
+    assert after["assignee_id"] == 1
+    assert after["title"] == "Atomicity check issue"
+    assert after["description"] == "Original description"
+    assert after == before
+
+
+def test_create_issue_with_explicit_null_assignee(client: TestClient) -> None:
+    """FR-01, FR-05, AC-01-01: явне передавання assignee_id: null створює заявку без виконавця.
+
+    Очікувані дані після повторного GET /issues/{id}:
+    - статус 200;
+    - id збігається зі створеним;
+    - title == "Unassigned task", description == "Created without assignee", priority == "low";
+    - assignee_id is None.
+    """
+    create_resp = client.post(
+        "/issues",
+        json={
+            "title": "Unassigned task",
+            "description": "Created without assignee",
+            "priority": "low",
+            "assignee_id": None,
+        },
+    )
+    assert create_resp.status_code == 201
+    created = create_resp.json()
+    assert isinstance(created["id"], int) and created["id"] >= 1
+    assert created["assignee_id"] is None
+
+    issue_id = created["id"]
+    get_resp = client.get(f"/issues/{issue_id}")
+    assert get_resp.status_code == 200
+    fetched = get_resp.json()
+
+    assert fetched["id"] == issue_id
+    assert fetched["title"] == "Unassigned task"
+    assert fetched["description"] == "Created without assignee"
+    assert fetched["priority"] == "low"
+    assert fetched["assignee_id"] is None
+
+
+def test_invalid_issue_id_path_returns_422_for_issue_and_comments_endpoints(
+    client: TestClient,
+) -> None:
+    """FR-02, FR-06, AC-02-03: невалідний path-параметр id (0, -1, 'abc') повертає 422.
+
+    Очікувані дані після повторного GET /issues/{valid_id} та GET /issues/{valid_id}/comments:
+    - GET /issues/{id}, POST /issues/{id}/comments і GET /issues/{id}/comments для id in (0, -1, 'abc') повертають 422;
+    - повторний GET існуючої заявки повертає 200 із незмінним title == "Valid baseline issue";
+    - повторний GET коментарів існуючої заявки повертає 200 і порожній список [].
+    """
+    create_resp = client.post("/issues", json={"title": "Valid baseline issue"})
+    assert create_resp.status_code == 201
+    valid_id = create_resp.json()["id"]
+
+    for invalid_id in (0, -1, "abc"):
+        get_issue_resp = client.get(f"/issues/{invalid_id}")
+        assert get_issue_resp.status_code == 422, (
+            f"GET /issues/{invalid_id} returned {get_issue_resp.status_code}"
+        )
+
+        post_comment_resp = client.post(
+            f"/issues/{invalid_id}/comments",
+            json={"author_id": 1, "body": "Valid comment payload"},
+        )
+        assert post_comment_resp.status_code == 422, (
+            f"POST /issues/{invalid_id}/comments returned {post_comment_resp.status_code}"
+        )
+
+        get_comments_resp = client.get(f"/issues/{invalid_id}/comments")
+        assert get_comments_resp.status_code == 422, (
+            f"GET /issues/{invalid_id}/comments returned {get_comments_resp.status_code}"
+        )
+
+    valid_issue_resp = client.get(f"/issues/{valid_id}")
+    assert valid_issue_resp.status_code == 200
+    assert valid_issue_resp.json()["title"] == "Valid baseline issue"
+
+    valid_comments_resp = client.get(f"/issues/{valid_id}/comments")
+    assert valid_comments_resp.status_code == 200
+    assert valid_comments_resp.json() == []
+
+
+def test_create_comment_variant_a_validation_order_for_missing_issue(
+    client: TestClient,
+) -> None:
+    """FR-06, AC-06-02: порядок перевірок Варіанту А для POST /issues/{id}/comments.
+
+    Очікувані дані після повторного GET /issues/9999 та GET /issues/9999/comments:
+    - POST /issues/9999/comments з author_id=99 повертає 404 (крок 2 до кроку 4);
+    - POST /issues/9999/comments з author_id=0 повертає 422 (крок 1 до кроку 2);
+    - повторні GET /issues/9999 та GET /issues/9999/comments повертають 404 (заявка і коментарі не створені).
+    """
+    missing_issue_resp = client.post(
+        "/issues/9999/comments",
+        json={"author_id": 99, "body": "Valid schema, unknown user"},
+    )
+    assert missing_issue_resp.status_code == 404
+
+    invalid_schema_resp = client.post(
+        "/issues/9999/comments",
+        json={"author_id": 0, "body": "Invalid author_id by schema"},
+    )
+    assert invalid_schema_resp.status_code == 422
+
+    assert client.get("/issues/9999").status_code == 404
+    assert client.get("/issues/9999/comments").status_code == 404
+
+
+def test_create_comment_min_length_after_strip_and_apostrophe_body(
+    client: TestClient,
+) -> None:
+    """FR-06, AC-06-01, AC-06-02: мінімальна довжина body (1 символ після strip) і збереження апострофа.
+
+    Очікувані дані після повторного GET /issues/{id}/comments:
+    - статус 200, список рівно з 2 коментарів у порядку зростання (created_at ASC, id ASC);
+    - comments[0]: id == first['id'], author_id == 1, body == "!";
+    - comments[1]: id == second['id'], author_id == 2, body == "O'Brien's fix".
+    """
+    issue_resp = client.post("/issues", json={"title": "Comment boundary issue"})
+    assert issue_resp.status_code == 201
+    issue_id = issue_resp.json()["id"]
+
+    first_resp = client.post(
+        f"/issues/{issue_id}/comments",
+        json={"author_id": 1, "body": "  !  "},
+    )
+    assert first_resp.status_code == 201
+    first = first_resp.json()
+    assert first["author_id"] == 1
+    assert first["body"] == "!"
+
+    second_resp = client.post(
+        f"/issues/{issue_id}/comments",
+        json={"author_id": 2, "body": "O'Brien's fix"},
+    )
+    assert second_resp.status_code == 201
+    second = second_resp.json()
+    assert second["author_id"] == 2
+    assert second["body"] == "O'Brien's fix"
+
+    get_comments_resp = client.get(f"/issues/{issue_id}/comments")
+    assert get_comments_resp.status_code == 200
+    comments = get_comments_resp.json()
+
+    assert isinstance(comments, list)
+    assert len(comments) == 2
+    assert comments[0]["id"] == first["id"]
+    assert comments[0]["author_id"] == 1
+    assert comments[0]["body"] == "!"
+    assert comments[1]["id"] == second["id"]
+    assert comments[1]["author_id"] == 2
+    assert comments[1]["body"] == "O'Brien's fix"
+    assert comments[0]["id"] < comments[1]["id"]
+
+
+def test_patch_issue_with_apostrophe_is_atomic_and_get_excludes_comments(
+    client: TestClient,
+) -> None:
+    """FR-02, FR-03, AC-02-01, AC-03-01: атомарність PATCH із назвою з апострофом і відсутність ключа 'comments' у GET /issues/{id}.
+
+    Очікувані дані після повторного GET /issues/{id}:
+    - після валідного PATCH статус 200, title == "O'Brien's updated Save button", priority == "high",
+      description == "Original description", assignee_id == 1, ключ "comments" відсутній навіть за наявності коментаря;
+    - після невдалого змішаного PATCH (title з апострофом + assignee_id=999 → 422) повторний GET повертає 200
+      із повністю незмінними полями та без ключа "comments", тоді як GET /issues/{id}/comments повертає 1 коментар.
+    """
+    create_resp = client.post(
+        "/issues",
+        json={
+            "title": "Original issue title",
+            "description": "Original description",
+            "priority": "low",
+            "assignee_id": 1,
+        },
+    )
+    assert create_resp.status_code == 201
+    issue_id = create_resp.json()["id"]
+
+    comment_resp = client.post(
+        f"/issues/{issue_id}/comments",
+        json={"author_id": 1, "body": "Confirmed by O'Brien"},
+    )
+    assert comment_resp.status_code == 201
+
+    valid_patch_resp = client.patch(
+        f"/issues/{issue_id}",
+        json={"title": "  O'Brien's updated Save button  ", "priority": "high"},
+    )
+    assert valid_patch_resp.status_code == 200
+    patched = valid_patch_resp.json()
+    assert patched["title"] == "O'Brien's updated Save button"
+    assert patched["priority"] == "high"
+    assert patched["description"] == "Original description"
+    assert patched["assignee_id"] == 1
+    assert "comments" not in patched
+
+    after_valid_resp = client.get(f"/issues/{issue_id}")
+    assert after_valid_resp.status_code == 200
+    after_valid = after_valid_resp.json()
+    assert after_valid["id"] == issue_id
+    assert after_valid["title"] == "O'Brien's updated Save button"
+    assert after_valid["priority"] == "high"
+    assert after_valid["description"] == "Original description"
+    assert after_valid["assignee_id"] == 1
+    assert "comments" not in after_valid
+
+    failed_patch_resp = client.patch(
+        f"/issues/{issue_id}",
+        json={"title": "O'Brien's rolled-back title", "assignee_id": 999},
+    )
+    assert failed_patch_resp.status_code == 422
+
+    after_failed_resp = client.get(f"/issues/{issue_id}")
+    assert after_failed_resp.status_code == 200
+    after_failed = after_failed_resp.json()
+    assert after_failed == after_valid
+    assert after_failed["title"] == "O'Brien's updated Save button"
+    assert after_failed["assignee_id"] == 1
+    assert "comments" not in after_failed
+
+    comments_resp = client.get(f"/issues/{issue_id}/comments")
+    assert comments_resp.status_code == 200
+    comments = comments_resp.json()
+    assert len(comments) == 1
+    assert comments[0]["body"] == "Confirmed by O'Brien"
+```
+
+---
+
+### Коротке пояснення до кожного тесту
+1. **`test_create_issue_preserves_straight_apostrophe_in_title`** (`FR-01`, `FR-07`, `AC-01-01`): створює заявку з назвою, що містить `Save button`, прямий апостроф у `O'Brien` та крайні пробіли, і підтверджує через повторний `GET /issues/{id}` точне збереження рядка після `strip` без спотворень та типові значення інших полів.
+2. **`test_patch_issue_is_atomic_on_unknown_assignee`** (`FR-03`, `FR-05`, `FR-07`, `AC-03-02`, `AC-07-02`): надсилає змішаний `PATCH` (`priority="high"`, `assignee_id=999`) для відкритої заявки з `priority="medium"` і `assignee_id=1`, очікує `422` і звіряє повний стан заявки через повторний `GET /issues/{id}`, щоб гарантувати відсутність часткового оновлення.
+3. **`test_create_issue_with_explicit_null_assignee`** (`FR-01`, `FR-05`, `AC-01-01`): явно передає `"assignee_id": None` у `POST /issues` і підтверджує `201` та `assignee_id is None` як у відповіді `POST`, так і після повторного `GET /issues/{id}`.
+4. **`test_invalid_issue_id_path_returns_422_for_issue_and_comments_endpoints`** (`FR-02`, `FR-06`, `AC-02-03`): перевіряє валідацію `id >= 1` для значень `0`, `-1`, `"abc"` на всіх трьох ендпойнтах (`GET /issues/{id}`, `POST /issues/{id}/comments`, `GET /issues/{id}/comments` → `422`) і повторним `GET` переконується, що наявна заявка та її коментарі не зазнали побічних змін.
+5. **`test_create_comment_variant_a_validation_order_for_missing_issue`** (`FR-06`, `AC-06-02`): перевіряє порядок перевірок Варіанту А на `POST /issues/9999/comments`: валідний за схемою `author_id=99` дає `404` (крок 2 до кроку 4), невалідний за схемою `author_id=0` дає `422` (крок 1 до кроку 2), а повторні `GET /issues/9999` і `GET /issues/9999/comments` підтверджують `404`.
+6. **`test_create_comment_min_length_after_strip_and_apostrophe_body`** (`FR-06`, `AC-06-01`, `AC-06-02`): перевіряє граничний мінімальний коментар із `1` символом після `strip` (`"  !  "` → `"!"`) і точне збереження прямих апострофів (`"O'Brien's fix"`), а також їхній порядок і вміст у повторному `GET /issues/{id}/comments`.
+7. **`test_patch_issue_with_apostrophe_is_atomic_and_get_excludes_comments`** (`FR-02`, `FR-03`, `AC-02-01`, `AC-03-01`): перевіряє успішне часткове оновлення `PATCH` із назвою з прямим апострофом, атомарний відкат при невдалому змішаному `PATCH` (`title` з апострофом + `assignee_id=999` → `422`), а також відсутність ключа `"comments"` у `GET /issues/{id}` попри наявність коментаря в `GET /issues/{id}/comments`.
