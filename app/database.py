@@ -101,7 +101,8 @@ def insert_issue(
             (issue_id,),
         ).fetchone()
         conn.commit()
-    assert row is not None
+    if row is None:
+        raise RuntimeError("Inserted issue could not be loaded")
     return dict(row)
 
 
@@ -217,7 +218,8 @@ def insert_comment(
             (comment_id,),
         ).fetchone()
         conn.commit()
-    assert row is not None
+    if row is None:
+        raise RuntimeError("Inserted comment could not be loaded")
     return dict(row)
 
 

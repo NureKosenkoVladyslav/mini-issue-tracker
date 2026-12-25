@@ -87,14 +87,22 @@ def patch_issue(db_path: Path | str, issue_id: int, payload: IssuePatch) -> Issu
         if not user_exists(db_path, payload.assignee_id):
             raise ValidationBusinessError(f"Unknown user id: {payload.assignee_id}")
 
-    title = payload.title if "title" in fields else current["title"]
-    description = payload.description if "description" in fields else current["description"]
-    priority = payload.priority if "priority" in fields else current["priority"]
+    title: str = (
+        payload.title
+        if ("title" in fields and payload.title is not None)
+        else current["title"]
+    )
+    description: str = (
+        payload.description
+        if ("description" in fields and payload.description is not None)
+        else current["description"]
+    )
+    priority: str = (
+        payload.priority
+        if ("priority" in fields and payload.priority is not None)
+        else current["priority"]
+    )
     assignee_id = payload.assignee_id if "assignee_id" in fields else current["assignee_id"]
-
-    assert title is not None
-    assert description is not None
-    assert priority is not None
 
     updated = update_issue(
         db_path,

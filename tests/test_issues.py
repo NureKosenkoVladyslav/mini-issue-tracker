@@ -219,7 +219,7 @@ def test_patch_issue_partial_update_and_missing_404(client: TestClient) -> None:
 def test_patch_issue_validation_errors_are_atomic(
     client: TestClient, payload: dict[str, object]
 ) -> None:
-    """T07 / AC-03-02: invalid, empty, extra, or mixed PATCH returns 422 without modifying data."""
+    """T07 / T14 / AC-03-02: invalid, empty {}, extra, status-in-PATCH, or mixed PATCH returns 422 atomically."""
     created = client.post(
         "/issues",
         json={
@@ -302,7 +302,7 @@ def test_status_transition_matrix_3x3(
     target_status: str,
     expected_code: int,
 ) -> None:
-    """T09 / AC-04-01 / AC-04-02: complete 3x3 status transition matrix."""
+    """T09 / T10 / AC-04-01 / AC-04-02: full 3x3 matrix incl. idempotent diagonals (200) and CLOSED->OPEN (409)."""
     issue = client.post("/issues", json={"title": "Lifecycle issue"}).json()
     issue_id = issue["id"]
 
@@ -360,7 +360,7 @@ def test_status_update_invalid_payload_and_missing_issue(
 
 
 def test_closed_issue_edit_restrictions_and_check_order(client: TestClient) -> None:
-    """T10 / AC-03-03 / AC-05-02: CLOSED issue returns 409 for valid PATCH and 422 for schema errors."""
+    """T07 / T08 / AC-03-03 / AC-05-02: CLOSED issue returns 409 for valid PATCH and 422 for schema errors."""
     issue = client.post(
         "/issues",
         json={
