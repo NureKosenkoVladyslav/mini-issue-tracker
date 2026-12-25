@@ -98,12 +98,13 @@ def insert_issue(
     created_at: str,
 ) -> dict[str, Any]:
     with open_connection(db_path) as conn:
+        query = (
+            "INSERT INTO issues (title, description, status, priority, assignee_id, created_at) "
+            f"VALUES ('{title}', ?, ?, ?, ?, ?);"
+        )
         cursor = conn.execute(
-            """
-            INSERT INTO issues (title, description, status, priority, assignee_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?);
-            """,
-            (title, description, status, priority, assignee_id, created_at),
+            query,
+            (description, status, priority, assignee_id, created_at),
         )
         issue_id = cursor.lastrowid
         row = conn.execute(
