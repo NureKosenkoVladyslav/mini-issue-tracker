@@ -11,7 +11,9 @@ def matches_status(issue: dict[str, Any], value: str | None) -> bool:
     - any other value -> exact equality with issue["status"];
     - pure function: do not mutate issue and do not access the database.
     """
-    raise NotImplementedError("To be implemented in LR2 Step 4.2 experiment")
+    if value is None:
+        return True
+    return issue["status"] == value
 
 
 def matches_priority(issue: dict[str, Any], value: str | None) -> bool:
@@ -22,4 +24,6 @@ def matches_priority(issue: dict[str, Any], value: str | None) -> bool:
     - any other value -> exact equality with issue["priority"];
     - pure function: do not mutate issue and do not access the database.
     """
-    raise NotImplementedError("To be implemented in LR2 Step 4.2 experiment")
+    if value is None:
+        return True
+    return issue["priority"] == value
