@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+DEFAULT_DB_PATH = Path("data/app.db")
+
+SEED_USERS: tuple[tuple[int, str], ...] = (
+    (1, "Agent A"),
+    (2, "Agent B"),
+)
+
+
+def get_connection(db_path: Path | str) -> sqlite3.Connection:
+    path = Path(db_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    return conn
+
+
+def init_db(db_path: Path | str = DEFAULT_DB_PATH) -> None:
+    with get_connection(db_path) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS issues (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'OPEN',
+                priority TEXT NOT NULL DEFAULT 'medium',
+                assignee_id INTEGER NULL REFERENCES users(id) ON DELETE RESTRICT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE RESTRICT,
+                author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            """
+        )
+        conn.executemany(
+            "INSERT OR IGNORE INTO users (id, name) VALUES (?, ?);",
+            SEED_USERS,
+        )
+        conn.commit()
+
+
+def fetch_users(db_path: Path | str) -> list[dict[str, Any]]:
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, name FROM users ORDER BY id ASC;"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def user_exists(db_path: Path | str, user_id: int) -> bool:
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT 1 FROM users WHERE id = ?;",
+            (user_id,),
+        ).fetchone()
+    return row is not None
