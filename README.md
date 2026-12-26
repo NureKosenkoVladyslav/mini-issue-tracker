@@ -5,7 +5,7 @@
 ## Специфікація та єдине джерело істини
 - [`docs/requirements.md`](./docs/requirements.md) — єдиний контракт даних, матриця станів 3×3, правила часткового оновлення (`PATCH`) і критерії приймання.
 - [`docs/architecture.md`](./docs/architecture.md) — 3-шарова архітектура, ER-модель, `ADR-01` та `ADR-02`.
-- [`docs/api-contract.md`](./docs/api-contract.md) — контракт 9 активних маршрутів REST API.
+- [`docs/api-contract.md`](./docs/api-contract.md) — контракт 10 активних маршрутів REST API (включно з `POST /issues/{id}/triage` із ЛР4).
 - [`docs/traceability.csv`](./docs/traceability.csv) — матриця простежуваності вимог до тестів.
 
 ## Skill для AI-агента
@@ -50,7 +50,7 @@ Invoke-RestMethod "http://127.0.0.1:8000/issues?status=OPEN&priority=high"
 - Сервіс працює локально на SQLite (`data/app.db`, не комітиться в Git); автотести використовують окрему тимчасову БД (`pytest tmp_path`).
 - Два тестові користувачі (`1 — Agent A`, `2 — Agent B`) — це довідник без автентифікації та перевірки особи; переданий `author_id` або `assignee_id` не підтверджує особу користувача.
 - Поза обсягом: реєстрація, паролі, OAuth, ролі, видалення заявок, повнотекстовий пошук, пагінація, Docker, хмарне розгортання.
-- `FR-08` (AI-тріаж) реалізується окремо в ЛР4.
+- `FR-08` (AI-тріаж `POST /issues/{id}/triage`) реалізовано в ЛР4 у строгому режимі **read-only** без вимоги до зовнішньої LLM (базовий режим — `provider=disabled` за правилами або офлайн `MockLLM`).
 
 ## AI-компонент тріажу (`FR-08`, ЛР4 — `POST /issues/{id}/triage`)
 
@@ -79,12 +79,18 @@ Invoke-RestMethod "http://127.0.0.1:8000/issues?status=OPEN&priority=high"
 - `TRIAGE_MOCK_SCENARIO` (для `TRIAGE_PROVIDER=mock`): `valid` | `invalid_json` | `timeout` | `unavailable` | `agent_finish` | `agent_lookup`
 
 ```powershell
-# 1. Запуск усіх тестів (T1 із ЛР3 + тести ЛР4, без мережі)
+# 1. Запуск усіх тестів (T1 із ЛР3 + 28 тестів ЛР4, без мережі)
 .\.venv\Scripts\python.exe -m pytest -q
 
-# 2. Запуск оцінювача на 20 контрольних заявках (без мережі, provider=disabled)
+# 2. Запуск оцінювача на 20 контрольних заявках (без мережі, provider=disabled + парне порівняння агента + A1–A4)
 .\.venv\Scripts\python.exe scripts/evaluate_triage.py
 
 # 3. Демонстрація 5 випадків (valid MockLLM, invalid_json, timeout, agent TRI-03 finish, agent TRI-13 lookup_card)
 .\.venv\Scripts\python.exe scripts/demo_triage.py
+
+# 4. Локальний запуск сервера з перемикачем агентного режиму та MockLLM (без мережі)
+$env:TRIAGE_PROVIDER = "mock"
+$env:TRIAGE_MODE = "agent"
+$env:TRIAGE_MOCK_SCENARIO = "agent_lookup"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1
 ```

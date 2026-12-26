@@ -208,6 +208,41 @@ def test_triage_timeout_and_unavailable_fallback_single_attempt(
         _assert_db_unchanged(client, issue_id, before_issue, before_comments)
 
 
+def test_triage_semantically_wrong_valid_json_ac_08_03(db_path: Path) -> None:
+    """AC-08-03: valid Suggestion JSON with wrong labels returns 200, source=mock, DB unchanged."""
+    wrong_labels_json = json.dumps(
+        {
+            "category": "account",
+            "priority": "high",
+            "summary": "Критичний збій облікового запису користувача.",
+        },
+        ensure_ascii=False,
+    )
+    mock = MockLLM(wrong_labels_json)
+    cfg = TriageConfig(provider_mode="mock", algorithm_mode="baseline", provider=mock)
+    with TestClient(create_app(db_path=db_path, triage_config=cfg)) as client:
+        issue_id, before_issue, before_comments = _create_issue_with_comment(
+            client, description=TRI03_DESC
+        )
+        resp = client.post(f"/issues/{issue_id}/triage")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["issue_id"] == issue_id
+        assert body["suggestion"] == {
+            "category": "account",
+            "priority": "high",
+            "summary": "Критичний збій облікового запису користувача.",
+        }
+        assert body["source"] == "mock"
+        assert body["fallback_used"] is False
+        assert body["error_code"] is None
+        assert body["needs_review"] is True
+        assert body["retrieved_card_ids"] == ["C-FRONTEND"]
+        assert body["latency_ms"] >= 0
+        assert len(mock.prompts) == 1
+        _assert_db_unchanged(client, issue_id, before_issue, before_comments)
+
+
 def test_search_cards_tie_break_and_default_other() -> None:
     """Section 4 Step 2: max 2 cards, tie-break account > backend > frontend > other, 0 -> C-OTHER."""
     cards = load_category_cards()
