@@ -32,7 +32,7 @@
 | 7 | `PATCH /issues/{id}/status` | Окрема операція зміни статусу за матрицею 3×3 | `200` | `404`, `409`, `422` | `FR-04`, `FR-07`, `US-04` |
 | 8 | `POST /issues/{id}/comments` | Додати коментар до наявної заявки (включно з `CLOSED`) | `201` | `404`, `422` | `FR-06`, `FR-07`, `US-06` |
 | 9 | `GET /issues/{id}/comments` | Повернути коментарі наявної заявки у порядку створення | `200` | `404`, `422` | `FR-06`, `US-06` |
-| *10* | *`POST /issues/{id}/triage` (план ЛР4)* | *Отримати AI-рекомендацію без зміни заявки (не реалізується в ЛР1–ЛР3)* | *`200`* | *`404`, `422`* | *`FR-08`, `US-08` (лише ЛР4)* |
+| 10 | `POST /issues/{id}/triage` | Отримати read-only AI-рекомендацію (`category`, `priority`, `summary`) без зміни заявки | `200` | `404`, `422` | `FR-08`, `US-08` (`AC-08-01`–`AC-08-04`, ЛР4) |
 
 ---
 
@@ -272,4 +272,64 @@
     "created_at": "2026-12-25T10:20:00Z"
   }
 ]
+```
+
+---
+
+### 3.10. `POST /issues/{id}/triage` (ЛР4, `FR-08`)
+- **Path-параметр:** `id` (`integer >= 1`).
+- **Тіло запиту:** не потрібне (назва й опис читаються з наявної заявки в SQLite).
+- **Поведінка (read-only):** ніколи не змінює заявку чи її коментарі. Спочатку шукає заявку за `id` (якщо не існує → `404 Not Found` до звернення до провайдера, `0` викликів). Для існуючої заявки формує пораду залежно від налаштувань `provider` (`disabled` | `mock` | `llm`) і режиму алгоритму (`baseline` | `agent`); при будь-якому збої провайдера або невалідному виводі (> 4096 байтів UTF-8, битий JSON, порушення схеми `Suggestion` / дій агента) повертає `200 OK` із резервною порадою `RuleBasedClassifier`.
+- **Поля відповіді (`200 OK`):**
+  - `issue_id` (`integer`) — ідентифікатор заявки;
+  - `suggestion` (`object`, `extra="forbid"`, `strict=True`, `str_strip_whitespace=True`):
+    - `category`: `"frontend" | "backend" | "account" | "other"`
+    - `priority`: `"low" | "medium" | "high"`
+    - `summary`: `string` (`1..160` символів після обрізання, українською)
+  - `source`: `"llm" | "mock" | "rule_based"` (визначає застосунок, а не провайдер);
+  - `fallback_used`: `boolean` (`false` за успішної відповіді провайдера; `true` при резервній пораді чи `provider=disabled`);
+  - `error_code`: `null | "timeout" | "invalid_output" | "unavailable" | "disabled"`;
+  - `needs_review`: `boolean` (завжди `true`);
+  - `retrieved_card_ids`: `list[string]` — ідентифікатори карток (`C-ACCOUNT`, `C-BACKEND`, `C-FRONTEND`, `C-OTHER`), тексти яких фактично передано провайдеру (порожній список `[]`, якщо провайдеру не передавалися картки);
+  - `latency_ms`: `integer >= 0` — виміряний час обробки в мілісекундах.
+- **Коди відповідей:** `200 OK`, `404 Not Found`, `422 Unprocessable Entity` (нецілочисельний або `<= 0` path `id`).
+- **Приклад успішної відповіді (`200 OK`, `provider=mock`):**
+```json
+{
+  "issue_id": 1,
+  "suggestion": {
+    "category": "backend",
+    "priority": "high",
+    "summary": "API повертає помилку 500. Жоден користувач не може створити заявку."
+  },
+  "source": "mock",
+  "fallback_used": false,
+  "error_code": null,
+  "needs_review": true,
+  "retrieved_card_ids": ["C-BACKEND"],
+  "latency_ms": 2
+}
+```
+- **Приклад резервної відповіді (`200 OK`, `fallback` після пошкодженого JSON):**
+```json
+{
+  "issue_id": 1,
+  "suggestion": {
+    "category": "frontend",
+    "priority": "low",
+    "summary": "Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють."
+  },
+  "source": "rule_based",
+  "fallback_used": true,
+  "error_code": "invalid_output",
+  "needs_review": true,
+  "retrieved_card_ids": ["C-FRONTEND"],
+  "latency_ms": 3
+}
+```
+- **Приклад помилки (`404 Not Found` — неіснуюча заявка):**
+```json
+{
+  "detail": "Issue not found"
+}
 ```

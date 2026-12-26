@@ -30,10 +30,12 @@ from app.service import (
     patch_issue,
     update_issue_status,
 )
+from app.triage import TriageConfig, TriageResponse, triage_issue
 
 
-def build_router(db_path: Path) -> APIRouter:
+def build_router(db_path: Path, triage_config: TriageConfig | None = None) -> APIRouter:
     router = APIRouter()
+    resolved_triage = triage_config if triage_config is not None else TriageConfig()
 
     @router.get("/health", response_model=HealthOut)
     def health() -> HealthOut:
@@ -145,6 +147,18 @@ def build_router(db_path: Path) -> APIRouter:
     ) -> list[CommentOut]:
         try:
             return list_comments(db_path, issue_id)
+        except IssueNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+    @router.post("/issues/{id}/triage", response_model=TriageResponse)
+    def triage_issue_endpoint(
+        issue_id: int = FastAPIPath(..., alias="id", ge=1),
+    ) -> TriageResponse:
+        try:
+            return triage_issue(db_path, issue_id, resolved_triage)
         except IssueNotFoundError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,

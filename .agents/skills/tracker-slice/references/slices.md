@@ -29,3 +29,11 @@
 - **Читати в `docs/api-contract.md`:** §1, §3.4 (`GET /issues`, query-параметри `status` і `priority`)
 - **Критерії в `docs/requirements.md`:** §4 `US-02` (`AC-02-02`, `AC-02-03` 422), §9.2
 - **Сценарії:** `T04`, `T05`, `T06`
+
+## E. Рекомендація FR-08 (ЛР4)
+- **Код (`app/`):** `app/triage.py`, `app/schemas.py`, `app/routes.py`, `app/main.py`
+- **Дані (`data/`):** `data/category_cards.json`
+- **Тести (`tests/`):** `tests/test_triage.py`
+- **Читати в `docs/api-contract.md`:** §1, §3.10 (`POST /issues/{id}/triage`)
+- **Критерії в `docs/requirements.md`:** §4 `US-08` (`AC-08-01`–`AC-08-04`), `NFR-05`
+- **Правила безпеки зрізу:** маршрут і сервіс тріажу працюють строго в режимі read-only (незмінність `issues` і `comments` перевіряється повторним `GET`), обмеження розміру сирої відповіді `<= 4096` байтів UTF-8 до `json`/Pydantic, вимкнені автоповтори, агент викликає провайдера не більше 2 разів і читає не більше 1 дозволеної картки.
