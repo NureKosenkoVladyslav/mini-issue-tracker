@@ -1,0 +1,95 @@
+{
+  "real_model_decision_quality": "N/A (evaluated offline with MockLLM)",
+  "runs": [
+    {
+      "id": "TRI-03",
+      "mode": "baseline",
+      "provider": "mock",
+      "expected": "frontend/low",
+      "predicted": "frontend/low",
+      "source": "mock",
+      "fallback_used": false,
+      "error_code": null,
+      "actions": [],
+      "selected_card_ids": [
+        "C-FRONTEND"
+      ],
+      "retrieved_card_ids": [
+        "C-FRONTEND"
+      ],
+      "provider_calls": 1,
+      "latency_ms": 0,
+      "prompts_count": 1
+    },
+    {
+      "id": "TRI-03",
+      "mode": "agent",
+      "provider": "mock",
+      "expected": "frontend/low",
+      "predicted": "frontend/low",
+      "source": "mock",
+      "fallback_used": false,
+      "error_code": null,
+      "actions": [
+        "finish"
+      ],
+      "selected_card_ids": [
+        "C-FRONTEND"
+      ],
+      "retrieved_card_ids": [],
+      "provider_calls": 1,
+      "latency_ms": 167,
+      "prompts_count": 1
+    },
+    {
+      "id": "TRI-13",
+      "mode": "baseline",
+      "provider": "mock",
+      "expected": "account/high",
+      "predicted": "account/high",
+      "source": "mock",
+      "fallback_used": false,
+      "error_code": null,
+      "actions": [],
+      "selected_card_ids": [
+        "C-ACCOUNT"
+      ],
+      "retrieved_card_ids": [
+        "C-ACCOUNT"
+      ],
+      "provider_calls": 1,
+      "latency_ms": 0,
+      "prompts_count": 1
+    },
+    {
+      "id": "TRI-13",
+      "mode": "agent",
+      "provider": "mock",
+      "expected": "account/high",
+      "predicted": "account/high",
+      "source": "mock",
+      "fallback_used": false,
+      "error_code": null,
+      "actions": [
+        "lookup_card",
+        "finish"
+      ],
+      "selected_card_ids": [
+        "C-ACCOUNT"
+      ],
+      "retrieved_card_ids": [
+        "C-ACCOUNT"
+      ],
+      "provider_calls": 2,
+      "latency_ms": 1,
+      "prompts_count": 2
+    }
+  ],
+  "tri13_agent_card_proof": {
+    "card_id": "C-ACCOUNT",
+    "card_rule_phrase": "Йдеться про вхід, пароль, сесію, обліковий запис або права доступу. Якщо користувач через API бачить чужі приватні заявки, оберіть account.",
+    "in_first_agent_prompt": false,
+    "card_id_in_second_agent_prompt": true,
+    "card_text_in_second_agent_prompt": true
+  }
+}

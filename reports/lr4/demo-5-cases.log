@@ -1,0 +1,7 @@
+﻿[1_mock_valid] HTTP 200 | source=mock | fallback_used=False | error_code=None | retrieved_card_ids=['C-FRONTEND'] | suggestion=frontend/low | DB unchanged=True
+[2_corrupted_json] HTTP 200 | source=rule_based | fallback_used=True | error_code=invalid_output | retrieved_card_ids=['C-FRONTEND'] | suggestion=frontend/low | DB unchanged=True
+[3_timeout] HTTP 200 | source=rule_based | fallback_used=True | error_code=timeout | retrieved_card_ids=['C-FRONTEND'] | suggestion=frontend/low | DB unchanged=True
+[4_agent_tri03_finish] HTTP 200 | source=mock | fallback_used=False | error_code=None | retrieved_card_ids=[] | suggestion=frontend/low | DB unchanged=True
+[5_agent_tri13_lookup_card] HTTP 200 | source=mock | fallback_used=False | error_code=None | retrieved_card_ids=['C-ACCOUNT'] | suggestion=account/high | DB unchanged=True
+
+All 5 demo cases passed and verified DB immutability. Saved: E:\Dodikuser\kosenko-aise\mini-issue-tracker\reports\lr4\demo-5-cases.json

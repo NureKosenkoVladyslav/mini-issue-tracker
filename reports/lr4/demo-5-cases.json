@@ -1,0 +1,85 @@
+[
+  {
+    "case": "1_mock_valid",
+    "status_code": 200,
+    "source": "mock",
+    "fallback_used": false,
+    "error_code": null,
+    "needs_review": true,
+    "retrieved_card_ids": [
+      "C-FRONTEND"
+    ],
+    "suggestion": {
+      "category": "frontend",
+      "priority": "low",
+      "summary": "Колір рамки кнопки відрізняється від макета; функції працюють."
+    },
+    "issue_and_comments_unchanged": true
+  },
+  {
+    "case": "2_corrupted_json",
+    "status_code": 200,
+    "source": "rule_based",
+    "fallback_used": true,
+    "error_code": "invalid_output",
+    "needs_review": true,
+    "retrieved_card_ids": [
+      "C-FRONTEND"
+    ],
+    "suggestion": {
+      "category": "frontend",
+      "priority": "low",
+      "summary": "Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють."
+    },
+    "issue_and_comments_unchanged": true
+  },
+  {
+    "case": "3_timeout",
+    "status_code": 200,
+    "source": "rule_based",
+    "fallback_used": true,
+    "error_code": "timeout",
+    "needs_review": true,
+    "retrieved_card_ids": [
+      "C-FRONTEND"
+    ],
+    "suggestion": {
+      "category": "frontend",
+      "priority": "low",
+      "summary": "Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють."
+    },
+    "issue_and_comments_unchanged": true
+  },
+  {
+    "case": "4_agent_tri03_finish",
+    "status_code": 200,
+    "source": "mock",
+    "fallback_used": false,
+    "error_code": null,
+    "needs_review": true,
+    "retrieved_card_ids": [],
+    "suggestion": {
+      "category": "frontend",
+      "priority": "low",
+      "summary": "Колір рамки кнопки відрізняється від макета."
+    },
+    "issue_and_comments_unchanged": true
+  },
+  {
+    "case": "5_agent_tri13_lookup_card",
+    "status_code": 200,
+    "source": "mock",
+    "fallback_used": false,
+    "error_code": null,
+    "needs_review": true,
+    "retrieved_card_ids": [
+      "C-ACCOUNT"
+    ],
+    "suggestion": {
+      "category": "account",
+      "priority": "high",
+      "summary": "Користувач бачить чужі приватні заявки; порушено доступ."
+    },
+    "issue_and_comments_unchanged": true
+  }
+]

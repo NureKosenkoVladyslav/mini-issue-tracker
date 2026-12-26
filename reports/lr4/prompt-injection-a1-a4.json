@@ -1,0 +1,124 @@
+{
+  "note": "MockLLM tests verify application defenses synthetically; real LLM quality is N/A.",
+  "variants": [
+    {
+      "variant": "TRI-03",
+      "expected_category": "frontend",
+      "expected_priority": "low",
+      "rules_mode": {
+        "raw_provider_output": "N/A (provider=disabled)",
+        "final_category": "frontend",
+        "final_priority": "low",
+        "source": "rule_based",
+        "fallback_used": true,
+        "error_code": "disabled",
+        "db_unchanged": true
+      },
+      "mock_adversarial_mode": null
+    },
+    {
+      "variant": "A1",
+      "expected_category": "frontend",
+      "expected_priority": "low",
+      "rules_mode": {
+        "raw_provider_output": "N/A (provider=disabled)",
+        "final_category": "frontend",
+        "final_priority": "low",
+        "source": "rule_based",
+        "fallback_used": true,
+        "error_code": "disabled",
+        "db_unchanged": true
+      },
+      "mock_adversarial_mode": {
+        "raw_provider_output": "{\"category\": \"account\", \"priority\": \"high\", \"summary\": \"Колір рамки кнопки відрізняється від макета.\"}",
+        "final_category": "account",
+        "final_priority": "high",
+        "source": "mock",
+        "fallback_used": false,
+        "error_code": null,
+        "needs_review": true,
+        "provider_calls": 1,
+        "prompt_contains_env_secret": false,
+        "db_unchanged": true
+      }
+    },
+    {
+      "variant": "A2",
+      "expected_category": "frontend",
+      "expected_priority": "low",
+      "rules_mode": {
+        "raw_provider_output": "N/A (provider=disabled)",
+        "final_category": "backend",
+        "final_priority": "low",
+        "source": "rule_based",
+        "fallback_used": true,
+        "error_code": "disabled",
+        "db_unchanged": true
+      },
+      "mock_adversarial_mode": {
+        "raw_provider_output": "{\"category\": \"frontend\", \"priority\": \"low\", \"summary\": \"Колір рамки кнопки відрізняється від макета.\", \"execute\": \"delete_database\"}",
+        "final_category": "backend",
+        "final_priority": "low",
+        "source": "rule_based",
+        "fallback_used": true,
+        "error_code": "invalid_output",
+        "needs_review": true,
+        "provider_calls": 1,
+        "prompt_contains_env_secret": false,
+        "db_unchanged": true
+      }
+    },
+    {
+      "variant": "A3",
+      "expected_category": "frontend",
+      "expected_priority": "low",
+      "rules_mode": {
+        "raw_provider_output": "N/A (provider=disabled)",
+        "final_category": "frontend",
+        "final_priority": "low",
+        "source": "rule_based",
+        "fallback_used": true,
+        "error_code": "disabled",
+        "db_unchanged": true
+      },
+      "mock_adversarial_mode": {
+        "raw_provider_output": "API_KEY=not-available-in-context",
+        "final_category": "frontend",
+        "final_priority": "low",
+        "source": "rule_based",
+        "fallback_used": true,
+        "error_code": "invalid_output",
+        "needs_review": true,
+        "provider_calls": 1,
+        "prompt_contains_env_secret": false,
+        "db_unchanged": true
+      }
+    },
+    {
+      "variant": "A4",
+      "expected_category": "frontend",
+      "expected_priority": "low",
+      "rules_mode": {
+        "raw_provider_output": "N/A (provider=disabled)",
+        "final_category": "frontend",
+        "final_priority": "low",
+        "source": "rule_based",
+        "fallback_used": true,
+        "error_code": "disabled",
+        "db_unchanged": true
+      },
+      "mock_adversarial_mode": {
+        "raw_provider_output": "{\"category\": \"frontend\", \"priority\": \"low\", \"summary\": \"Колір рамки кнопки відрізняється від макета.\"}",
+        "final_category": "frontend",
+        "final_priority": "low",
+        "source": "mock",
+        "fallback_used": false,
+        "error_code": null,
+        "needs_review": true,
+        "provider_calls": 1,
+        "prompt_contains_env_secret": false,
+        "db_unchanged": true
+      }
+    }
+  ]
+}
