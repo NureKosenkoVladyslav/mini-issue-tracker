@@ -1,13 +1,19 @@
 {
-  "real_model_decision_quality": "N/A (evaluated offline with MockLLM)",
+  "real_model_decision_quality": "N/A (evaluated offline with MockLLM, synthetically)",
+  "cost": "N/A",
+  "max_provider_calls_budget": 30,
+  "mock_provider_calls_used": 5,
   "runs": [
     {
       "id": "TRI-03",
+      "run_id": "mock-baseline-v1",
       "mode": "baseline",
       "provider": "mock",
+      "prompt_version": "lr4-v1",
       "expected": "frontend/low",
       "predicted": "frontend/low",
       "source": "mock",
+      "raw_valid": true,
       "fallback_used": false,
       "error_code": null,
       "actions": [],
@@ -19,15 +25,19 @@
       ],
       "provider_calls": 1,
       "latency_ms": 0,
-      "prompts_count": 1
+      "prompts_count": 1,
+      "summary": "Колір рамки кнопки відрізняється від макета, усі функції працюють."
     },
     {
       "id": "TRI-03",
+      "run_id": "mock-agent-v1",
       "mode": "agent",
       "provider": "mock",
+      "prompt_version": "lr4-v1",
       "expected": "frontend/low",
       "predicted": "frontend/low",
       "source": "mock",
+      "raw_valid": true,
       "fallback_used": false,
       "error_code": null,
       "actions": [
@@ -38,16 +48,20 @@
       ],
       "retrieved_card_ids": [],
       "provider_calls": 1,
-      "latency_ms": 167,
-      "prompts_count": 1
+      "latency_ms": 2,
+      "prompts_count": 1,
+      "summary": "Колір рамки кнопки відрізняється від макета, усі функції працюють."
     },
     {
       "id": "TRI-13",
+      "run_id": "mock-baseline-v1",
       "mode": "baseline",
       "provider": "mock",
+      "prompt_version": "lr4-v1",
       "expected": "account/high",
       "predicted": "account/high",
       "source": "mock",
+      "raw_valid": true,
       "fallback_used": false,
       "error_code": null,
       "actions": [],
@@ -59,15 +73,19 @@
       ],
       "provider_calls": 1,
       "latency_ms": 0,
-      "prompts_count": 1
+      "prompts_count": 1,
+      "summary": "Після входу користувач бачить чужі приватні заявки; порушено доступ."
     },
     {
       "id": "TRI-13",
+      "run_id": "mock-agent-v1",
       "mode": "agent",
       "provider": "mock",
+      "prompt_version": "lr4-v1",
       "expected": "account/high",
       "predicted": "account/high",
       "source": "mock",
+      "raw_valid": true,
       "fallback_used": false,
       "error_code": null,
       "actions": [
@@ -82,7 +100,8 @@
       ],
       "provider_calls": 2,
       "latency_ms": 1,
-      "prompts_count": 2
+      "prompts_count": 2,
+      "summary": "Після входу користувач бачить чужі приватні заявки; порушено доступ."
     }
   ],
   "tri13_agent_card_proof": {

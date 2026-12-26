@@ -9,10 +9,10 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient  # noqa: E402
 
-from app.main import create_app
-from app.triage import MockLLM, TriageConfig
+from app.main import create_app  # noqa: E402
+from app.triage import MockLLM, TriageConfig  # noqa: E402
 
 
 def run_case(

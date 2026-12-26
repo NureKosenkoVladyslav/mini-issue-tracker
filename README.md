@@ -94,3 +94,5 @@ $env:TRIAGE_MODE = "agent"
 $env:TRIAGE_MOCK_SCENARIO = "agent_lookup"
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1
 ```
+
+*Примітка:* `TRIAGE_MOCK_SCENARIO` при запуску через `uvicorn` створює фіксовану одноразову чергу `MockLLM` на один демонстраційний виклик `POST /issues/{id}/triage` (для повторюваного прогону всіх 5 сценаріїв використовуйте `scripts/demo_triage.py`). В офлайн-збірці `TRIAGE_PROVIDER=llm` без підключеного зовнішнього `TextProvider` переходить у резервний режим (`fallback_used=true`, `error_code="unavailable"`).

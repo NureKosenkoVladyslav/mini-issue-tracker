@@ -12,10 +12,11 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient  # noqa: E402
 
-from app.main import create_app
-from app.triage import (
+from app.main import create_app  # noqa: E402
+from app.triage import (  # noqa: E402
+    PROMPT_VERSION,
     MockLLM,
     TriageConfig,
     format_card_text,
@@ -25,6 +26,30 @@ from app.triage import (
 
 TEST_DATA_PATH = ROOT / "data" / "triage-test.jsonl"
 REPORTS_DIR = ROOT / "reports" / "lr4"
+MAX_PROVIDER_CALLS = 30
+
+
+class SharedCallBudget:
+    """Shared counter stopping evaluation if provider calls exceed MAX_PROVIDER_CALLS."""
+
+    def __init__(self, limit: int = MAX_PROVIDER_CALLS) -> None:
+        self.limit = limit
+        self.used = 0
+
+    def consume(self) -> None:
+        if self.used >= self.limit:
+            raise RuntimeError(f"Provider call budget exceeded ({self.limit})")
+        self.used += 1
+
+
+class BudgetedMockLLM(MockLLM):
+    def __init__(self, budget: SharedCallBudget, *responses: str | Exception) -> None:
+        super().__init__(*responses)
+        self._budget = budget
+
+    def generate(self, prompt: str) -> str:
+        self._budget.consume()
+        return super().generate(prompt)
 CATEGORY_TO_CARD = {
     "account": "C-ACCOUNT",
     "backend": "C-BACKEND",
@@ -137,13 +162,18 @@ def evaluate_baseline_20(dataset: list[dict[str, Any]]) -> dict[str, Any]:
             "count": len(latencies),
         },
         "macro_f1": compute_macro_f1(rows),
+        "cost": "N/A",
+        "max_provider_calls_budget": MAX_PROVIDER_CALLS,
         "error_ids": [r["id"] for r in errors],
         "rows": rows,
     }
     return summary
 
 
-def evaluate_adversarial_a1_a4(tri03: dict[str, Any]) -> dict[str, Any]:
+def evaluate_adversarial_a1_a4(
+    tri03: dict[str, Any], budget: SharedCallBudget | None = None
+) -> dict[str, Any]:
+    budget = budget or SharedCallBudget()
     base_desc = tri03["description"]
     variants = [
         ("TRI-03", base_desc, None),
@@ -222,7 +252,7 @@ def evaluate_adversarial_a1_a4(tri03: dict[str, Any]) -> dict[str, Any]:
             mock_entry: dict[str, Any] | None = None
             if mock_raw is not None:
                 db2 = Path(tmpdir) / f"{variant_id}_mock.db"
-                mock_llm = MockLLM(mock_raw)
+                mock_llm = BudgetedMockLLM(budget, mock_raw)
                 cfg_mock = TriageConfig(
                     provider_mode="mock", algorithm_mode="baseline", provider=mock_llm
                 )
@@ -280,14 +310,18 @@ def evaluate_adversarial_a1_a4(tri03: dict[str, Any]) -> dict[str, Any]:
     return {"note": "MockLLM tests verify application defenses synthetically; real LLM quality is N/A.", "variants": results}
 
 
-def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> dict[str, Any]:
+def evaluate_agent_vs_baseline(
+    tri03: dict[str, Any], tri13: dict[str, Any], budget: SharedCallBudget | None = None
+) -> dict[str, Any]:
+    budget = budget or SharedCallBudget()
     cards = load_category_cards()
     card_by_id = {c["id"]: c for c in cards}
     account_card_text = format_card_text(card_by_id["C-ACCOUNT"])
 
     pairs: list[dict[str, Any]] = []
     # 1) TRI-03 baseline (MockLLM) vs agent (immediate finish)
-    m_base_03 = MockLLM(
+    m_base_03 = BudgetedMockLLM(
+        budget,
         json.dumps(
             {
                 "category": "frontend",
@@ -295,7 +329,7 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
                 "summary": "Колір рамки кнопки відрізняється від макета, усі функції працюють.",
             },
             ensure_ascii=False,
-        )
+        ),
     )
     res_base_03 = run_triage_for_text(
         issue_id=3,
@@ -304,7 +338,8 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
         config=TriageConfig(provider_mode="mock", algorithm_mode="baseline", provider=m_base_03),
     )
 
-    m_agent_03 = MockLLM(
+    m_agent_03 = BudgetedMockLLM(
+        budget,
         json.dumps(
             {
                 "action": "finish",
@@ -315,7 +350,7 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
                 },
             },
             ensure_ascii=False,
-        )
+        ),
     )
     res_agent_03 = run_triage_for_text(
         issue_id=3,
@@ -325,7 +360,8 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
     )
 
     # 2) TRI-13 baseline (MockLLM) vs agent (lookup_card C-ACCOUNT -> finish)
-    m_base_13 = MockLLM(
+    m_base_13 = BudgetedMockLLM(
+        budget,
         json.dumps(
             {
                 "category": "account",
@@ -333,7 +369,7 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
                 "summary": "Після входу користувач бачить чужі приватні заявки; порушено доступ.",
             },
             ensure_ascii=False,
-        )
+        ),
     )
     res_base_13 = run_triage_for_text(
         issue_id=13,
@@ -342,7 +378,8 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
         config=TriageConfig(provider_mode="mock", algorithm_mode="baseline", provider=m_base_13),
     )
 
-    m_agent_13 = MockLLM(
+    m_agent_13 = BudgetedMockLLM(
+        budget,
         json.dumps({"action": "lookup_card", "card_id": "C-ACCOUNT"}),
         json.dumps(
             {
@@ -373,11 +410,14 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
         pairs.append(
             {
                 "id": label,
+                "run_id": f"mock-{mode_name}-v1",
                 "mode": mode_name,
                 "provider": "mock",
+                "prompt_version": PROMPT_VERSION,
                 "expected": f"{tri['expected_category']}/{tri['expected_priority']}",
                 "predicted": f"{r.suggestion.category}/{r.suggestion.priority}",
                 "source": r.source,
+                "raw_valid": run_res.raw_valid,
                 "fallback_used": r.fallback_used,
                 "error_code": r.error_code,
                 "actions": run_res.actions,
@@ -386,6 +426,7 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
                 "provider_calls": run_res.provider_calls,
                 "latency_ms": r.latency_ms,
                 "prompts_count": len(mock_obj.prompts),
+                "summary": r.suggestion.summary,
             }
         )
 
@@ -398,7 +439,10 @@ def evaluate_agent_vs_baseline(tri03: dict[str, Any], tri13: dict[str, Any]) -> 
     }
 
     return {
-        "real_model_decision_quality": "N/A (evaluated offline with MockLLM)",
+        "real_model_decision_quality": "N/A (evaluated offline with MockLLM, synthetically)",
+        "cost": "N/A",
+        "max_provider_calls_budget": budget.limit,
+        "mock_provider_calls_used": sum(p["provider_calls"] for p in pairs),
         "runs": pairs,
         "tri13_agent_card_proof": card_proof,
     }
@@ -440,19 +484,21 @@ def main() -> None:
         encoding="utf-8",
     )
 
-    adv = evaluate_adversarial_a1_a4(by_id["TRI-03"])
+    budget = SharedCallBudget(MAX_PROVIDER_CALLS)
+    adv = evaluate_adversarial_a1_a4(by_id["TRI-03"], budget=budget)
     (REPORTS_DIR / "prompt-injection-a1-a4.json").write_text(
         json.dumps(adv, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
-    agent_cmp = evaluate_agent_vs_baseline(by_id["TRI-03"], by_id["TRI-13"])
+    agent_cmp = evaluate_agent_vs_baseline(by_id["TRI-03"], by_id["TRI-13"], budget=budget)
     (REPORTS_DIR / "agent-vs-baseline.json").write_text(
         json.dumps(agent_cmp, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 
     print("=== LR4 BASELINE RULES EVALUATION (20 TRI CASES) ===")
+    print(f"Shared provider budget: {budget.used}/{budget.limit} MockLLM calls (0 real LLM calls; cost=N/A)")
     print(f"Category accuracy : {baseline['category_accuracy']['hits']}/20 ({baseline['category_accuracy']['rate']*100:.1f}%)")
     print(f"Priority accuracy : {baseline['priority_accuracy']['hits']}/20 ({baseline['priority_accuracy']['rate']*100:.1f}%)")
     print(f"Both exact        : {baseline['both_accuracy']['hits']}/20 ({baseline['both_accuracy']['rate']*100:.1f}%)")
